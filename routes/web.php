@@ -219,7 +219,7 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
     });
 
     Route::middleware('role:'.implode(',', User::FINANCE_ROLES))->group(function () {
-        Route::resource('dashboard/sponsors', SponsorController::class)->names('dashboard.sponsors');
+        Route::resource('dashboard/sponsors', SponsorController::class)->names('dashboard.sponsors')->except(['index', 'show']);
         Route::post('dashboard/sponsors/{sponsor}/invite', [SponsorController::class, 'invite'])->name('dashboard.sponsors.invite');
         Route::get('dashboard/sponsor-requests', [SponsorRequestController::class, 'index'])->name('dashboard.sponsor-requests.index');
         Route::patch('dashboard/sponsor-requests/{sponsorRequest}', [SponsorRequestController::class, 'update'])->name('dashboard.sponsor-requests.update');
@@ -227,5 +227,10 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
         Route::get('dashboard/disbursements/create', [SponsorshipDisbursementController::class, 'create'])->name('dashboard.disbursements.create');
         Route::post('dashboard/disbursements', [SponsorshipDisbursementController::class, 'store'])->name('dashboard.disbursements.store');
         Route::delete('dashboard/disbursements/{disbursement}', [SponsorshipDisbursementController::class, 'destroy'])->name('dashboard.disbursements.destroy');
+    });
+
+    Route::middleware('role:'.implode(',', User::SPONSOR_VIEW_ROLES))->group(function () {
+        Route::get('dashboard/sponsors', [SponsorController::class, 'index'])->name('dashboard.sponsors.index');
+        Route::get('dashboard/sponsors/{sponsor}', [SponsorController::class, 'show'])->name('dashboard.sponsors.show');
     });
 });

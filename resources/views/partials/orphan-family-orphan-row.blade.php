@@ -38,8 +38,25 @@
             <input type="date" name="orphans[{{ $index }}][birth_date]" value="{{ $field('birth_date') }}" required max="{{ now()->toDateString() }}" class="{{ $ui['input'] }}">
         </label>
         <label class="block">
+            <span class="{{ $ui['label'] }}">{{ __('orphans.field.orphan_birth_place') }} {!! $star !!}</span>
+            <input type="text" name="orphans[{{ $index }}][birth_place]" value="{{ $field('birth_place') }}" @required($selectedType === \App\Models\OrphanFamily::TYPE_SOLE_SURVIVOR) maxlength="255" class="{{ $ui['input'] }}">
+        </label>
+        <label class="block">
             <span class="{{ $ui['label'] }}">{{ __('orphans.field.orphan_national_id') }} {!! $star !!}</span>
             <input type="text" name="orphans[{{ $index }}][national_id]" value="{{ $field('national_id') }}" required inputmode="numeric" pattern="\d{9}" maxlength="9" dir="ltr" class="{{ $ui['input'] }}">
+        </label>
+        <label class="block">
+            <span class="{{ $ui['label'] }}">{{ __('orphans.field.orphan_residence_area') }} {!! $star !!}</span>
+            <select name="orphans[{{ $index }}][residence_area]" @required($selectedType === \App\Models\OrphanFamily::TYPE_SOLE_SURVIVOR) class="{{ $ui['input'] }}">
+                <option value="">{{ __('orphans.choose') }}</option>
+                @foreach (config('bader.residence_areas') as $governorate => $areas)
+                    <optgroup label="{{ __('orphans.governorate.'.$governorate) }}">
+                        @foreach ($areas as $area)
+                            <option value="{{ $area }}" @selected($field('residence_area') === $area)>{{ __('orphans.area.'.$area) }}</option>
+                        @endforeach
+                    </optgroup>
+                @endforeach
+            </select>
         </label>
         <label class="block">
             <span class="{{ $ui['label'] }}">{{ __('orphans.field.orphan_education_stage') }} {!! $star !!}</span>

@@ -129,7 +129,7 @@ class OrphanImportTest extends TestCase
         $row['orphan_birth_date'] = $birth;
         $row['orphan_national_id'] = $id;
         $row['orphan_education_stage'] = 'ابتدائي';
-        $row['orphan_health_status'] = 'سليم';
+        $row['orphan_health_status'] = __('orphans.health.healthy');
 
         return array_values($row);
     }

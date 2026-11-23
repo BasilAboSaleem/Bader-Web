@@ -173,6 +173,7 @@ class SponsorshipManager
             && (int) $current->sponsor_id === $terms['sponsor_id']
             && $current->monthly_amount === $amount
             && $current->currency === $terms['currency']
+            && $current->started_at->toDateString() === $terms['started_at']->toDateString()
             && $current->renewal_type === $terms['renewal_type']
             && $current->planned_ended_at?->toDateString() === $planned
         ) {

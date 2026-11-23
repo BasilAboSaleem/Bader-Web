@@ -52,7 +52,7 @@ class DashboardNavigation
     ];
 
     /**
-     * Board members only ever see orphan case files and monthly finance reports.
+     * Board members only ever see orphan case files, sponsors, and monthly finance reports.
      *
      * @var array{key: string, modules: list<array{key: string, route: string, pattern: string, badge: int}>}
      */
@@ -60,6 +60,7 @@ class DashboardNavigation
         'key' => 'sponsorship',
         'modules' => [
             ['key' => 'orphans', 'route' => 'dashboard.orphans.index', 'pattern' => 'dashboard.orphans.*', 'badge' => 0],
+            ['key' => 'sponsors', 'route' => 'dashboard.sponsors.index', 'pattern' => 'dashboard.sponsors.*', 'badge' => 0],
             ['key' => 'finance_reports', 'route' => 'dashboard.reports.finance', 'pattern' => 'dashboard.reports.*', 'badge' => 0],
         ],
     ];
@@ -114,7 +115,11 @@ class DashboardNavigation
                     continue;
                 }
 
-                if (in_array($module, ['sponsors', 'sponsor_requests', 'disbursements'], true) && ! $user->canManageFinance()) {
+                if ($module === 'sponsors' && ! $user->canViewSponsors()) {
+                    continue;
+                }
+
+                if (in_array($module, ['sponsor_requests', 'disbursements'], true) && ! $user->canManageFinance()) {
                     continue;
                 }
 

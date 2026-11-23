@@ -47,6 +47,9 @@ class User extends Authenticatable
     /** Roles that may open the monthly finance reports (including read-only board access). */
     const FINANCE_REPORT_ROLES = [self::ROLE_SUPER_ADMIN, self::ROLE_ADMIN, self::ROLE_BOARD_MEMBER];
 
+    /** Roles that may view sponsor records and their sponsorship details. */
+    const SPONSOR_VIEW_ROLES = [self::ROLE_SUPER_ADMIN, self::ROLE_ADMIN, self::ROLE_BOARD_MEMBER];
+
     /** Accounts the super admin may create from the users screen. */
     const MANAGED_ROLES = [self::ROLE_ADMIN, self::ROLE_BOARD_MEMBER];
 
@@ -164,6 +167,12 @@ class User extends Authenticatable
     public function canViewFinanceReports(): bool
     {
         return in_array($this->role, self::FINANCE_REPORT_ROLES, true);
+    }
+
+    /** Open sponsor records (board members: view only). */
+    public function canViewSponsors(): bool
+    {
+        return in_array($this->role, self::SPONSOR_VIEW_ROLES, true);
     }
 
     /** The sponsor record behind a sponsor account. */

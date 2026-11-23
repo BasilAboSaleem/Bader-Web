@@ -97,6 +97,58 @@ class OrphanRegistrationTest extends TestCase
         $this->assertNull($family->mother_national_id);
     }
 
+    public function test_visitor_registers_a_sole_survivor_with_guardian_and_complete_child_details(): void
+    {
+        $input = [
+            ...$this->widowFamilyInput(),
+            'type' => OrphanFamily::TYPE_SOLE_SURVIVOR,
+            'mother_death_date' => '2024-03-10',
+            'mother_death_cause' => 'استشهدت في قصف',
+            'guardian_full_name' => 'خالد أحمد النجار',
+            'guardian_national_id' => '405551234',
+            'guardian_birth_date' => '1985-05-15',
+            'guardian_relation' => 'العم',
+            'guardian_residence_area' => 'nuseirat_camp',
+            'guardian_neighborhood' => 'بلوك 6',
+            'guardian_nearest_landmark' => 'مدرسة العودة',
+            'guardian_birth_country' => 'فلسطين',
+            'guardian_birth_place' => 'دير البلح',
+            'guardian_nationality' => 'فلسطينية',
+            'guardian_phone' => '0598123000',
+            'documents' => [
+                'father_death_certificate' => UploadedFile::fake()->image('death.png', 1200, 900),
+                'martyr_certificate' => UploadedFile::fake()->createWithContent('martyr.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"),
+                'mother_id' => UploadedFile::fake()->image('mother-id.jpg', 3000, 2000)->size(900),
+                'mother_death_certificate' => UploadedFile::fake()->image('mother-death.jpg', 1200, 900),
+            ],
+            'orphans' => [[
+                'full_name' => 'سارة محمد سالم أبو عيد',
+                'birth_date' => '2018-09-15',
+                'birth_place' => 'غزة',
+                'national_id' => '423456789',
+                'residence_area' => 'nuseirat_camp',
+                'education_stage' => 'kindergarten',
+                'health_status' => 'healthy',
+            ]],
+        ];
+
+        $this->post(route('orphan-registration.store'), [
+            ...$input,
+            'orphans' => [$input['orphans'][0], $input['orphans'][0]],
+        ])->assertSessionHasErrors('orphans');
+
+        $this->post(route('orphan-registration.store'), $input)
+            ->assertRedirect(route('orphan-registration'))
+            ->assertSessionHasNoErrors();
+
+        $family = OrphanFamily::sole();
+        $this->assertSame(OrphanFamily::TYPE_SOLE_SURVIVOR, $family->type);
+        $this->assertSame('خالد أحمد النجار', $family->guardian_full_name);
+        $this->assertSame('2024-03-10', $family->mother_death_date->toDateString());
+        $this->assertSame('غزة', $family->orphans()->sole()->birth_place);
+        $this->assertSame('nuseirat_camp', $family->orphans()->sole()->residence_area);
+    }
+
     public function test_resending_the_same_form_on_a_slow_connection_saves_the_family_once(): void
     {
         $this->get(route('orphan-registration'))->assertSee('name="submission_token"', false);

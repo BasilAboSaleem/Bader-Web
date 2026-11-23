@@ -6,16 +6,38 @@
 
   $date = fn ($value) => $value?->format('Y-m-d') ?? '—';
   $isWidow = $family->isWidowFamily();
+  $isSoleSurvivor = $family->type === OrphanFamily::TYPE_SOLE_SURVIVOR;
   $active = $family->relationLoaded('activeSponsorships')
       ? $family->activeSponsorships
       : $family->activeSponsorships()->with('sponsor')->get();
 @endphp
 
-@section('title', ($printTitle ?? __('sponsors.report.case_title')) . ' — ' . $family->code)
+@section('title', ($isSoleSurvivor ? __('sponsors.report.form_heading_sole_survivor') : ($printTitle ?? __('sponsors.report.case_title'))) . ' — ' . $family->code)
 
 @section('subtitle')
-  {{ __('sponsors.report.form_heading') }}
+  {{ $isSoleSurvivor ? __('sponsors.report.form_heading_sole_survivor') : __('sponsors.report.form_heading') }}
   — <span dir="ltr">{{ $family->code }}</span>
+@endsection
+
+@section('print_styles')
+  @media print {
+    body { font-size: 8.5pt; }
+    .sheet { padding: 4mm 5mm 3mm; }
+    .brand { padding-bottom: 3mm; margin-bottom: 2mm; }
+    .brand img { height: 34px; }
+    .brand h1 { font-size: 10pt; }
+    .brand p { font-size: 8pt; }
+    h2 { margin: 1.5mm 0 1mm; font-size: 9pt; padding-bottom: 1mm; page-break-after: avoid; }
+    table.data { margin-top: 1mm; }
+    table.data th, table.data td { padding: 1.2mm 1.5mm; line-height: 1.15; }
+    .meta { font-size: 8pt; margin-bottom: 1mm; }
+    .note { margin-top: 1.5mm; font-size: 7.5pt; }
+    .report-footer { margin-top: 7mm; gap: 1mm; float: left; }
+    .report-footer .report-seal { width: 78px; height: 78px; flex-basis: 78px; }
+    .report-footer .association-name { font-size: 9.5pt; }
+    h2, table.data, .report-footer { break-inside: avoid; }
+    @page { size: A4 portrait; margin: 5mm; }
+  }
 @endsection
 
 @section('content')
@@ -26,7 +48,37 @@
     @endif
   </p>
 
-  @if ($isWidow)
+  @if ($isSoleSurvivor)
+    <h2>1. {{ __('orphans.section.orphans') }}</h2>
+    <table class="data grid">
+      <thead><tr><th>#</th><th>{{ __('orphans.field.orphan_full_name') }}</th><th>{{ __('orphans.field.orphan_birth_date') }}</th><th>{{ __('orphans.field.orphan_birth_place') }}</th><th>{{ __('orphans.field.orphan_national_id') }}</th><th>{{ __('orphans.field.orphan_residence_area') }}</th><th>{{ __('orphans.field.orphan_education_stage') }}</th><th>{{ __('orphans.field.orphan_health_status') }}</th></tr></thead>
+      <tbody>
+        @foreach ($family->orphans as $index => $orphan)
+          <tr>
+            <td>{{ $index + 1 }}</td><td>{{ $orphan->full_name }}</td><td dir="ltr">{{ $date($orphan->birth_date) }}</td><td>{{ $orphan->birth_place ?: '—' }}</td><td dir="ltr">{{ $orphan->national_id }}</td><td>{{ $orphan->residence_area ? __('orphans.area.'.$orphan->residence_area) : '—' }}</td><td>{{ __('orphans.education.'.$orphan->education_stage) }}</td><td>{{ __('orphans.health.'.$orphan->health_status) }}@if ($orphan->health_notes)<br><span style="font-size:.8rem;color:#6b7280">{{ $orphan->health_notes }}</span>@endif</td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table>
+
+    <h2>2. {{ __('orphans.section.guardian') }}</h2>
+    <table class="data">
+      <tr><th>{{ __('orphans.field.guardian_full_name') }}</th><td>{{ $family->guardian_full_name ?: '—' }}</td><th>{{ __('orphans.field.guardian_national_id') }}</th><td dir="ltr">{{ $family->guardian_national_id ?: '—' }}</td></tr>
+      <tr><th>{{ __('orphans.field.guardian_birth_date') }}</th><td dir="ltr">{{ $date($family->guardian_birth_date) }}</td><th>{{ __('orphans.field.guardian_relation') }}</th><td>{{ $family->guardian_relation ?: '—' }}</td></tr>
+      <tr><th>{{ __('orphans.field.guardian_phone') }}</th><td dir="ltr">{{ $family->guardian_phone ?: '—' }}</td><th>{{ __('orphans.field.guardian_passport_number') }}</th><td dir="ltr">{{ $family->guardian_passport_number ?: '—' }}</td></tr>
+      <tr><th>{{ __('orphans.field.guardian_residence_area') }}</th><td>{{ $family->guardian_residence_area ? __('orphans.area.'.$family->guardian_residence_area) : '—' }}</td><th>{{ __('orphans.field.guardian_neighborhood') }}</th><td>{{ $family->guardian_neighborhood ?: '—' }}</td></tr>
+    </table>
+
+    <h2>3. {{ __('orphans.section.father') }}</h2>
+    <table class="data"><tr><th>{{ __('orphans.field.father_full_name') }}</th><td>{{ $family->father_full_name }}</td><th>{{ __('orphans.field.father_death_date') }}</th><td dir="ltr">{{ $date($family->father_death_date) }}</td></tr><tr><th>{{ __('orphans.field.father_death_cause') }}</th><td colspan="3" class="death-cause">{{ $family->father_death_cause }}</td></tr></table>
+
+    <h2>4. {{ __('orphans.section.deceased_mother') }}</h2>
+    <table class="data">
+      <tr><th>{{ __('orphans.field.mother_full_name') }}</th><td>{{ $family->mother_full_name ?: '—' }}</td><th>{{ __('orphans.field.mother_death_date') }}</th><td dir="ltr">{{ $date($family->mother_death_date) }}</td></tr>
+      <tr><th>{{ __('orphans.field.mother_death_cause') }}</th><td colspan="3" class="death-cause">{{ $family->mother_death_cause ?: '—' }}</td></tr>
+    </table>
+
+  @elseif ($isWidow)
     <h2>1. {{ __('orphans.section.mother') }}</h2>
     <table class="data">
       <tr>
@@ -48,16 +100,8 @@
         <td>{{ $family->mother_birth_country ?: '—' }}</td>
       </tr>
       <tr>
-        <th>{{ __('orphans.field.mother_neighborhood') }}</th>
-        <td>{{ $family->mother_neighborhood ?: '—' }}</td>
         <th>{{ __('orphans.field.mother_birth_place') }}</th>
-        <td>{{ $family->mother_birth_place ?: '—' }}</td>
-      </tr>
-      <tr>
-        <th>{{ __('orphans.field.mother_nearest_landmark') }}</th>
-        <td>{{ $family->mother_nearest_landmark ?: '—' }}</td>
-        <th>{{ __('orphans.field.mother_nationality') }}</th>
-        <td>{{ $family->mother_nationality ?: '—' }}</td>
+        <td dir="ltr" colspan="3">{{ $family->mother_birth_place ?: '—' }}</td>
       </tr>
       <tr>
         <th>{{ __('orphans.field.mother_phone') }}</th>
@@ -65,76 +109,132 @@
       </tr>
     </table>
   @else
-    <h2>1. {{ __('orphans.section.contact') }}</h2>
+    <h2>1. {{ __('orphans.section.orphans') }}</h2>
+    <table class="data grid">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{{ __('orphans.field.orphan_full_name') }}</th>
+          <th>{{ __('orphans.field.orphan_birth_date') }}</th>
+          <th>{{ __('orphans.field.orphan_national_id') }}</th>
+          <th>{{ __('orphans.field.orphan_education_stage') }}</th>
+          <th>{{ __('orphans.field.orphan_health_status') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach ($family->orphans as $index => $orphan)
+          <tr>
+            <td>{{ $index + 1 }}</td>
+            <td>
+              <span style="display:inline-flex;align-items:center;gap:8px;vertical-align:middle">
+                @if ($mode === 'admin' && $orphan->photo)
+                  <a href="{{ route('dashboard.orphans.photo', [$family, $orphan]) }}" target="_blank" rel="noopener">
+                    <img src="{{ route('dashboard.orphans.photo', [$family, $orphan]) }}" alt="{{ $orphan->full_name }}" width="40" height="40" style="display:block;width:40px;height:40px;object-fit:cover;border-radius:9999px">
+                  </a>
+                @endif
+                <span>{{ $orphan->full_name }}</span>
+              </span>
+            </td>
+            <td dir="ltr">{{ $date($orphan->birth_date) }}</td>
+            <td dir="ltr">{{ $orphan->national_id }}</td>
+            <td>{{ __('orphans.education.'.$orphan->education_stage) }}</td>
+            <td>
+              {{ __('orphans.health.'.$orphan->health_status) }}
+              @if ($orphan->health_notes)
+                <br><span style="font-size:.8rem;color:#6b7280">{{ $orphan->health_notes }}</span>
+              @endif
+            </td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table>
+
+    <h2>2. {{ __('orphans.section.guardian') }}</h2>
     <table class="data">
       <tr>
-        <th>{{ __('orphans.field.contact_name') }}</th>
+        <th>{{ __('orphans.field.guardian_name_report') }}</th>
         <td>{{ $family->contact_name ?: '—' }}</td>
         <th>{{ __('orphans.field.contact_relation') }}</th>
         <td>{{ $family->contact_relation ?: '—' }}</td>
       </tr>
       <tr>
-        <th>{{ __('orphans.field.contact_phone') }}</th>
+        <th>{{ __('orphans.field.guardian_phone') }}</th>
         <td dir="ltr" colspan="3">{{ $family->contact_phone ?: '—' }}</td>
+      </tr>
+    </table>
+
+    <h2>3. {{ __('orphans.section.father') }}</h2>
+    <table class="data">
+      <tr>
+        <th>{{ __('orphans.field.father_full_name') }}</th>
+        <td>{{ $family->father_full_name }}</td>
+        <th>{{ __('orphans.field.father_death_date') }}</th>
+        <td dir="ltr">{{ $date($family->father_death_date) }}</td>
+      </tr>
+      <tr>
+        <th>{{ __('orphans.field.father_death_cause') }}</th>
+        <td colspan="3" class="death-cause">{{ $family->father_death_cause }}</td>
       </tr>
     </table>
   @endif
 
-  <h2>2. {{ __('orphans.section.father') }}</h2>
-  <table class="data">
-    <tr>
-      <th>{{ __('orphans.field.father_full_name') }}</th>
-      <td>{{ $family->father_full_name }}</td>
-      <th>{{ __('orphans.field.father_death_date') }}</th>
-      <td dir="ltr">{{ $date($family->father_death_date) }}</td>
-    </tr>
-    <tr>
-      <th>{{ __('orphans.field.father_death_cause') }}</th>
-      <td colspan="3">{{ $family->father_death_cause }}</td>
-    </tr>
-  </table>
-
-  <h2>3. {{ __('orphans.section.orphans') }}</h2>
-  <table class="data grid">
-    <thead>
+  @if ($isWidow)
+    <h2>2. {{ __('orphans.section.father') }}</h2>
+    <table class="data">
       <tr>
-        <th>#</th>
-        <th>{{ __('orphans.field.orphan_full_name') }}</th>
-        <th>{{ __('orphans.field.orphan_birth_date') }}</th>
-        <th>{{ __('orphans.field.orphan_national_id') }}</th>
-        <th>{{ __('orphans.field.orphan_education_stage') }}</th>
-        <th>{{ __('orphans.field.orphan_health_status') }}</th>
+        <th>{{ __('orphans.field.father_full_name') }}</th>
+        <td>{{ $family->father_full_name ?: '—' }}</td>
+        <th>{{ __('orphans.field.father_death_date') }}</th>
+        <td dir="ltr">{{ $date($family->father_death_date) }}</td>
       </tr>
-    </thead>
-    <tbody>
-      @foreach ($family->orphans as $index => $orphan)
-        <tr>
-          <td>{{ $index + 1 }}</td>
-          <td>
-            <span style="display:inline-flex;align-items:center;gap:8px;vertical-align:middle">
-              @if ($mode === 'admin' && $orphan->photo)
-                <a href="{{ route('dashboard.orphans.photo', [$family, $orphan]) }}" target="_blank" rel="noopener">
-                  <img src="{{ route('dashboard.orphans.photo', [$family, $orphan]) }}" alt="{{ $orphan->full_name }}" width="40" height="40" style="display:block;width:40px;height:40px;object-fit:cover;border-radius:9999px">
-                </a>
-              @endif
-              <span>{{ $orphan->full_name }}</span>
-            </span>
-          </td>
-          <td dir="ltr">{{ $date($orphan->birth_date) }}</td>
-          <td dir="ltr">{{ $orphan->national_id }}</td>
-          <td>{{ __('orphans.education.'.$orphan->education_stage) }}</td>
-          <td>
-            {{ __('orphans.health.'.$orphan->health_status) }}
-            @if ($orphan->health_notes)
-              <br><span style="font-size:.8rem;color:#6b7280">{{ $orphan->health_notes }}</span>
-            @endif
-          </td>
-        </tr>
-      @endforeach
-    </tbody>
-  </table>
+      <tr>
+        <th>{{ __('orphans.field.father_death_cause') }}</th>
+        <td colspan="3" class="death-cause">{{ $family->father_death_cause ?: '—' }}</td>
+      </tr>
+    </table>
 
-  <h2>4. {{ __('orphans.sponsorship_title') }}</h2>
+    <h2>3. {{ __('orphans.section.orphans') }}</h2>
+    <table class="data grid">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{{ __('orphans.field.orphan_full_name') }}</th>
+          <th>{{ __('orphans.field.orphan_birth_date') }}</th>
+          <th>{{ __('orphans.field.orphan_national_id') }}</th>
+          <th>{{ __('orphans.field.orphan_education_stage') }}</th>
+          <th>{{ __('orphans.field.orphan_health_status') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach ($family->orphans as $index => $orphan)
+          <tr>
+            <td>{{ $index + 1 }}</td>
+            <td>
+              <span style="display:inline-flex;align-items:center;gap:8px;vertical-align:middle">
+                @if ($mode === 'admin' && $orphan->photo)
+                  <a href="{{ route('dashboard.orphans.photo', [$family, $orphan]) }}" target="_blank" rel="noopener">
+                    <img src="{{ route('dashboard.orphans.photo', [$family, $orphan]) }}" alt="{{ $orphan->full_name }}" width="40" height="40" style="display:block;width:40px;height:40px;object-fit:cover;border-radius:9999px">
+                  </a>
+                @endif
+                <span>{{ $orphan->full_name }}</span>
+              </span>
+            </td>
+            <td dir="ltr">{{ $date($orphan->birth_date) }}</td>
+            <td dir="ltr">{{ $orphan->national_id }}</td>
+            <td>{{ __('orphans.education.'.$orphan->education_stage) }}</td>
+            <td>
+              {{ __('orphans.health.'.$orphan->health_status) }}
+              @if ($orphan->health_notes)
+                <br><span style="font-size:.8rem;color:#6b7280">{{ $orphan->health_notes }}</span>
+              @endif
+            </td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table>
+  @endif
+
+  <h2>{{ $isSoleSurvivor ? '5' : '4' }}. {{ __('orphans.sponsorship_title') }}</h2>
   @if ($mode === 'sponsor' && $sponsorship)
     <table class="data">
       <tr>

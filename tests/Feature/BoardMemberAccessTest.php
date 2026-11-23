@@ -60,9 +60,47 @@ class BoardMemberAccessTest extends TestCase
         $this->actingAs($board)->get(route('dashboard.orphans.create'))->assertForbidden();
         $this->actingAs($board)->get(route('dashboard.orphans.edit', $family))->assertForbidden();
         $this->actingAs($board)->get(route('dashboard.disbursements.index'))->assertForbidden();
-        $this->actingAs($board)->get(route('dashboard.sponsors.index'))->assertForbidden();
         $this->actingAs($board)->get(route('dashboard.programs.index'))->assertForbidden();
         $this->actingAs($board)->get(route('dashboard.settings.edit'))->assertForbidden();
+    }
+
+    public function test_board_member_can_view_sponsors_but_cannot_change_them(): void
+    {
+        $board = User::factory()->create(['role' => User::ROLE_BOARD_MEMBER]);
+        $sponsor = Sponsor::factory()->withAccount()->create(['name' => 'كافل التجربة']);
+        $family = OrphanFamily::factory()->approved()->widowFamily()->create();
+        Sponsorship::factory()->forMother($family)->for($sponsor)->create([
+            'monthly_amount' => 250,
+            'currency' => 'ILS',
+        ]);
+
+        $this->actingAs($board)->get(route('dashboard.orphans.index'))
+            ->assertOk()
+            ->assertSee('href="'.route('dashboard.sponsors.index').'"', false);
+
+        $this->actingAs($board)->get(route('dashboard.sponsors.index'))
+            ->assertOk()
+            ->assertSee('كافل التجربة')
+            ->assertDontSee(route('dashboard.sponsors.create'), false)
+            ->assertDontSee(route('dashboard.sponsors.edit', $sponsor), false);
+
+        $this->actingAs($board)->get(route('dashboard.sponsors.show', $sponsor))
+            ->assertOk()
+            ->assertSee('كافل التجربة')
+            ->assertSee('₪250.00')
+            ->assertSee($family->code)
+            ->assertDontSee(route('dashboard.sponsors.edit', $sponsor), false)
+            ->assertDontSee(__('sponsors.resend_invitation'));
+
+        $this->actingAs($board)->get(route('dashboard.sponsors.create'))->assertForbidden();
+        $this->actingAs($board)->post(route('dashboard.sponsors.store'), [
+            'name' => 'كافل جديد',
+            'preferred_currency' => 'USD',
+        ])->assertForbidden();
+        $this->actingAs($board)->delete(route('dashboard.sponsors.destroy', $sponsor))->assertForbidden();
+
+        $this->assertSame('كافل التجربة', $sponsor->refresh()->name);
+        $this->assertSame(1, Sponsor::count());
     }
 
     public function test_super_admin_can_create_a_board_member_account(): void

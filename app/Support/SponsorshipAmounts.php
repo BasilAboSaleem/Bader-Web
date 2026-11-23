@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
  */
 class SponsorshipAmounts
 {
-    private const SYMBOLS = ['USD' => '$', 'ILS' => '₪', 'SAR' => 'SAR '];
+    private const SYMBOLS = ['USD' => '$', 'ILS' => '₪', 'SAR' => 'SAR ', 'OMR' => 'OMR '];
 
     /**
      * "$1,250.00", "₪600.00" or "SAR 300.00", always with Western digits.

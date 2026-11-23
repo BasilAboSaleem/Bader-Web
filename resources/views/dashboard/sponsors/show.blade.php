@@ -24,17 +24,19 @@
         <span dir="ltr">{{ $sponsor->code }}</span>
       </nav>
     </div>
-    <div class="flex items-center gap-2">
-      <a href="{{ route('dashboard.sponsors.edit', $sponsor) }}"
-        class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">{{ __('dashboard.edit') }}</a>
-      @if ($sponsor->sponsorships->isEmpty())
-        <form action="{{ route('dashboard.sponsors.destroy', $sponsor) }}" method="POST" onsubmit="return confirm('{{ __('dashboard.confirm_delete') }}')">
-          @csrf
-          @method('DELETE')
-          <button type="submit" class="inline-flex items-center rounded-lg border border-error-200 bg-error-50 px-4 py-2.5 text-theme-sm font-medium text-error-600 hover:bg-error-100 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">{{ __('dashboard.delete') }}</button>
-        </form>
-      @endif
-    </div>
+    @if (auth()->user()?->canManageFinance())
+      <div class="flex items-center gap-2">
+        <a href="{{ route('dashboard.sponsors.edit', $sponsor) }}"
+          class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">{{ __('dashboard.edit') }}</a>
+        @if ($sponsor->sponsorships->isEmpty())
+          <form action="{{ route('dashboard.sponsors.destroy', $sponsor) }}" method="POST" onsubmit="return confirm('{{ __('dashboard.confirm_delete') }}')">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="inline-flex items-center rounded-lg border border-error-200 bg-error-50 px-4 py-2.5 text-theme-sm font-medium text-error-600 hover:bg-error-100 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">{{ __('dashboard.delete') }}</button>
+          </form>
+        @endif
+      </div>
+    @endif
   </div>
 
   @if (session('status'))
@@ -116,10 +118,12 @@
         <h2 class="{{ $cardTitle }}">{{ __('sponsors.account_title') }}</h2>
         @if ($sponsor->user)
           <p class="text-theme-sm text-gray-700 dark:text-gray-300">{{ __('sponsors.account_active_hint') }}</p>
-          <form action="{{ route('dashboard.sponsors.invite', $sponsor) }}" method="POST" class="mt-4">
-            @csrf
-            <button type="submit" class="inline-flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">{{ __('sponsors.resend_invitation') }}</button>
-          </form>
+          @if (auth()->user()?->canManageFinance())
+            <form action="{{ route('dashboard.sponsors.invite', $sponsor) }}" method="POST" class="mt-4">
+              @csrf
+              <button type="submit" class="inline-flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">{{ __('sponsors.resend_invitation') }}</button>
+            </form>
+          @endif
         @else
           <p class="text-theme-sm text-gray-500 dark:text-gray-400">{{ __('sponsors.account_none_hint') }}</p>
         @endif

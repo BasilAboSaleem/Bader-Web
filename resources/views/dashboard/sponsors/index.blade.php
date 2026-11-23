@@ -10,11 +10,13 @@
       <h1 class="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">{{ __('dashboard.module.sponsors') }}</h1>
       <p class="mt-1 text-theme-sm text-gray-500 dark:text-gray-400">{{ __('dashboard.module.sponsors_desc') }}</p>
     </div>
-    <a href="{{ route('dashboard.sponsors.create') }}"
-      class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">
-      <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-      <span>{{ __('sponsors.add') }}</span>
-    </a>
+    @if (auth()->user()?->canManageFinance())
+      <a href="{{ route('dashboard.sponsors.create') }}"
+        class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600">
+        <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <span>{{ __('sponsors.add') }}</span>
+      </a>
+    @endif
   </div>
 
   @if (session('status'))
@@ -69,8 +71,10 @@
                 <div class="flex items-center justify-center gap-2">
                   <a href="{{ route('dashboard.sponsors.show', $sponsor) }}"
                     class="inline-flex items-center rounded-lg bg-brand-500 px-3 py-2 text-theme-xs font-medium text-white shadow-theme-xs hover:bg-brand-600">{{ __('orphans.view') }}</a>
-                  <a href="{{ route('dashboard.sponsors.edit', $sponsor) }}"
-                    class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-theme-xs font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">{{ __('dashboard.edit') }}</a>
+                  @if (auth()->user()?->canManageFinance())
+                    <a href="{{ route('dashboard.sponsors.edit', $sponsor) }}"
+                      class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-theme-xs font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">{{ __('dashboard.edit') }}</a>
+                  @endif
                 </div>
               </td>
             </tr>

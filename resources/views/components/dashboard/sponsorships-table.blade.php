@@ -6,7 +6,7 @@
 
   $heading = 'px-3 py-2 text-center align-middle text-theme-xs font-semibold text-gray-500 dark:text-gray-400';
   $cell = 'px-3 py-3 text-center align-middle text-theme-sm text-gray-600 dark:text-gray-300';
-  $canOpenSponsors = auth()->user()?->canManageFinance() ?? false;
+  $canOpenSponsors = auth()->user()?->canViewSponsors() ?? false;
 @endphp
 
 <div class="overflow-x-auto">

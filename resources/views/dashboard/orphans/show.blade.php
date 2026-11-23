@@ -103,7 +103,7 @@
       <div class="{{ $card }}">
         <h2 class="{{ $cardTitle }}">{{ __('orphans.section.documents') }}</h2>
         <ul class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          @foreach (OrphanFamily::DOCUMENTS as $document)
+          @foreach ($family->type === OrphanFamily::TYPE_SOLE_SURVIVOR ? OrphanFamily::SOLE_SURVIVOR_DOCUMENTS : OrphanFamily::DOCUMENTS as $document)
             <li class="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
               <p class="text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ __('orphans.document.'.$document) }}</p>
               @if ($family->hasDocument($document))

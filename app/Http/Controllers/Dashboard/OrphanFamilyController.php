@@ -252,7 +252,7 @@ class OrphanFamilyController extends Controller
 
     public function document(OrphanFamily $orphanFamily, string $document): StreamedResponse
     {
-        abort_unless(in_array($document, OrphanFamily::DOCUMENTS, true) && $orphanFamily->hasDocument($document), 404);
+        abort_unless(in_array($document, OrphanFamily::SOLE_SURVIVOR_DOCUMENTS, true) && $orphanFamily->hasDocument($document), 404);
 
         $path = $orphanFamily->documents[$document];
         $disk = Storage::disk(OrphanFamilyInput::DOCUMENT_DISK);

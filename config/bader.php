@@ -95,7 +95,7 @@ return [
     | Currencies the orphan sponsorship programme records amounts in. Labels live in lang files
     | under "sponsors.currency.{code}".
     */
-    'sponsorship_currencies' => ['USD', 'ILS', 'SAR'],
+    'sponsorship_currencies' => ['USD', 'ILS', 'SAR', 'OMR'],
 
     /*
     | Governorates drawn on the impact map, projected from geoBoundaries PSE ADM2 (CC BY 4.0) into

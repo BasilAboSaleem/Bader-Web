@@ -22,7 +22,9 @@ class Orphan extends Model
     protected $fillable = [
         'full_name',
         'birth_date',
+        'birth_place',
         'national_id',
+        'residence_area',
         'education_stage',
         'health_status',
         'health_notes',

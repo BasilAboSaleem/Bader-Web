@@ -42,11 +42,17 @@ final class OrphanFamilyInput
     private const CONTACT_FIELDS = ['contact_name', 'contact_relation', 'contact_phone'];
 
     private const MOTHER_FIELDS = [
-        'mother_full_name', 'mother_national_id', 'mother_birth_date', 'mother_passport_number', 'mother_residence_area',
+        'mother_full_name', 'mother_national_id', 'mother_birth_date', 'mother_death_date', 'mother_death_cause', 'mother_passport_number', 'mother_residence_area',
         'mother_neighborhood', 'mother_nearest_landmark', 'mother_birth_country', 'mother_birth_place', 'mother_nationality', 'mother_phone',
     ];
 
-    private const ORPHAN_FIELDS = ['full_name', 'birth_date', 'national_id', 'education_stage', 'health_status', 'health_notes'];
+    private const GUARDIAN_FIELDS = [
+        'guardian_full_name', 'guardian_national_id', 'guardian_birth_date', 'guardian_passport_number', 'guardian_relation',
+        'guardian_residence_area', 'guardian_neighborhood', 'guardian_nearest_landmark', 'guardian_birth_country',
+        'guardian_birth_place', 'guardian_nationality', 'guardian_phone',
+    ];
+
+    private const ORPHAN_FIELDS = ['full_name', 'birth_date', 'birth_place', 'national_id', 'residence_area', 'education_stage', 'health_status', 'health_notes'];
 
     /**
      * @return array<string, list<mixed>>
@@ -55,7 +61,10 @@ final class OrphanFamilyInput
     {
         $orphanOnly = 'exclude_unless:type,'.OrphanFamily::TYPE_ORPHAN;
         $widowOnly = 'exclude_unless:type,'.OrphanFamily::TYPE_WIDOW_FAMILY;
+        $motherOnly = 'exclude_if:type,'.OrphanFamily::TYPE_ORPHAN;
+        $soleSurvivorOnly = 'exclude_unless:type,'.OrphanFamily::TYPE_SOLE_SURVIVOR;
         $documentRule = [$documentsRequired ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:'.self::DOCUMENT_MAX_KB];
+        $motherDeathDocumentRule = [$documentsRequired ? 'required_if:type,'.OrphanFamily::TYPE_SOLE_SURVIVOR : 'nullable', 'exclude_unless:type,'.OrphanFamily::TYPE_SOLE_SURVIVOR, 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:'.self::DOCUMENT_MAX_KB];
 
         return [
             'type' => ['required', Rule::in(OrphanFamily::TYPES)],
@@ -65,7 +74,7 @@ final class OrphanFamilyInput
             'father_full_name' => ['required', 'string', 'max:255'],
             'father_death_date' => ['required', 'date', 'before_or_equal:today'],
             'father_death_cause' => ['required', 'string', 'max:255'],
-            'mother_full_name' => [$widowOnly, 'required', 'string', 'max:255'],
+            'mother_full_name' => [$motherOnly, 'required', 'string', 'max:255'],
             'mother_national_id' => [$widowOnly, 'required', 'digits:9'],
             'mother_birth_date' => [$widowOnly, 'required', 'date', 'before:today'],
             'mother_passport_number' => [$widowOnly, 'nullable', 'string', 'max:30'],
@@ -76,17 +85,39 @@ final class OrphanFamilyInput
             'mother_birth_place' => [$widowOnly, 'required', 'string', 'max:255'],
             'mother_nationality' => [$widowOnly, 'required', 'string', 'max:100'],
             'mother_phone' => [$widowOnly, 'required', 'string', 'max:30'],
-            'orphans' => ['required', 'array', 'min:1', 'max:'.OrphanFamily::MAX_ORPHANS],
+            'mother_death_date' => [$soleSurvivorOnly, 'required', 'date', 'before_or_equal:today'],
+            'mother_death_cause' => [$soleSurvivorOnly, 'required', 'string', 'max:255'],
+            'guardian_full_name' => [$soleSurvivorOnly, 'required', 'string', 'max:255'],
+            'guardian_national_id' => [$soleSurvivorOnly, 'required', 'digits:9'],
+            'guardian_birth_date' => [$soleSurvivorOnly, 'required', 'date', 'before:today'],
+            'guardian_passport_number' => [$soleSurvivorOnly, 'nullable', 'string', 'max:30'],
+            'guardian_relation' => [$soleSurvivorOnly, 'required', 'string', 'max:100'],
+            'guardian_residence_area' => [$soleSurvivorOnly, 'required', Rule::in(self::residenceAreaKeys())],
+            'guardian_neighborhood' => [$soleSurvivorOnly, 'required', 'string', 'max:255'],
+            'guardian_nearest_landmark' => [$soleSurvivorOnly, 'required', 'string', 'max:255'],
+            'guardian_birth_country' => [$soleSurvivorOnly, 'required', 'string', 'max:100'],
+            'guardian_birth_place' => [$soleSurvivorOnly, 'required', 'string', 'max:255'],
+            'guardian_nationality' => [$soleSurvivorOnly, 'required', 'string', 'max:100'],
+            'guardian_phone' => [$soleSurvivorOnly, 'required', 'string', 'max:30'],
+            'orphans' => [
+                'required',
+                'array',
+                'min:1',
+                'max:'.(request()->input('type') === OrphanFamily::TYPE_SOLE_SURVIVOR ? 1 : OrphanFamily::MAX_ORPHANS),
+            ],
             'orphans.*.id' => ['nullable', 'integer'],
             'orphans.*.full_name' => ['required', 'string', 'max:255'],
             'orphans.*.birth_date' => ['required', 'date', 'before_or_equal:today'],
+            'orphans.*.birth_place' => ['required_if:type,'.OrphanFamily::TYPE_SOLE_SURVIVOR, 'nullable', 'string', 'max:255'],
             'orphans.*.national_id' => ['required', 'digits:9'],
+            'orphans.*.residence_area' => ['required_if:type,'.OrphanFamily::TYPE_SOLE_SURVIVOR, 'nullable', Rule::in(self::residenceAreaKeys())],
             'orphans.*.education_stage' => ['required', Rule::in(Orphan::EDUCATION_STAGES)],
             'orphans.*.health_status' => ['required', Rule::in(Orphan::HEALTH_STATUSES)],
             'orphans.*.health_notes' => ['nullable', 'string', 'max:500'],
             'orphans.*.photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::PHOTO_MAX_KB],
             'documents' => [$documentsRequired ? 'required' : 'nullable', 'array'],
             ...collect(OrphanFamily::DOCUMENTS)->mapWithKeys(fn (string $document): array => ['documents.'.$document => $documentRule])->all(),
+            'documents.mother_death_certificate' => $motherDeathDocumentRule,
         ];
     }
 
@@ -114,7 +145,7 @@ final class OrphanFamilyInput
      */
     public static function attributes(): array
     {
-        $fields = ['type', ...self::CONTACT_FIELDS, 'father_full_name', 'father_death_date', 'father_death_cause', ...self::MOTHER_FIELDS];
+        $fields = ['type', ...self::CONTACT_FIELDS, ...self::GUARDIAN_FIELDS, 'father_full_name', 'father_death_date', 'father_death_cause', ...self::MOTHER_FIELDS];
         $attributes = collect($fields)->mapWithKeys(fn (string $field): array => [$field => __('orphans.field.'.$field)]);
 
         foreach (self::ORPHAN_FIELDS as $field) {
@@ -123,7 +154,7 @@ final class OrphanFamilyInput
 
         $attributes['orphans.*.photo'] = __('orphans.field.orphan_photo');
 
-        foreach (OrphanFamily::DOCUMENTS as $document) {
+        foreach (OrphanFamily::SOLE_SURVIVOR_DOCUMENTS as $document) {
             $attributes['documents.'.$document] = __('orphans.document.'.$document);
         }
 
@@ -139,7 +170,7 @@ final class OrphanFamilyInput
     public static function familyAttributes(array $validated): array
     {
         return [
-            ...array_fill_keys([...self::CONTACT_FIELDS, ...self::MOTHER_FIELDS], null),
+            ...array_fill_keys([...self::CONTACT_FIELDS, ...self::GUARDIAN_FIELDS, ...self::MOTHER_FIELDS], null),
             ...Arr::except($validated, ['orphans', 'documents']),
         ];
     }
@@ -186,7 +217,11 @@ final class OrphanFamilyInput
     {
         $documents = $family->documents ?? [];
 
-        foreach (OrphanFamily::DOCUMENTS as $document) {
+        $documentTypes = $family->type === OrphanFamily::TYPE_SOLE_SURVIVOR
+            ? OrphanFamily::SOLE_SURVIVOR_DOCUMENTS
+            : OrphanFamily::DOCUMENTS;
+
+        foreach ($documentTypes as $document) {
             $file = $request->file('documents.'.$document);
 
             if (! $file instanceof UploadedFile) {

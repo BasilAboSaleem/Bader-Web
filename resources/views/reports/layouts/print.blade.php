@@ -16,6 +16,7 @@
       line-height: 1.5;
     }
     .sheet {
+      position: relative;
       max-width: 1100px;
       margin: 1.5rem auto;
       background: #fff;
@@ -76,10 +77,39 @@
       width: 28%;
       color: #374151;
     }
+    table.data td.death-cause {
+      text-align: right;
+      padding-right: 1.25rem;
+    }
     table.grid th { width: auto; background: #f3f4f6; }
     .meta { color: #6b7280; font-size: .8rem; margin: 0 0 .35rem; }
     .totals { margin-top: .75rem; font-weight: 700; text-align: center; }
     .note { margin-top: 1rem; color: #6b7280; font-size: .8rem; }
+    .report-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: .25rem;
+      direction: ltr;
+      width: fit-content;
+      margin: 2.5rem 0 0;
+      float: left;
+      clear: both;
+    }
+    .report-footer .report-seal {
+      width: 103px;
+      height: 103px;
+      object-fit: contain;
+      flex: 0 0 103px;
+    }
+    .report-footer .association-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #111827;
+      text-align: center;
+      white-space: nowrap;
+      direction: rtl;
+    }
     .case-head { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
     .case-name, .sponsor-name { margin: .15rem 0 0; font-size: 1.05rem; font-weight: 700; }
     .sponsor-side { text-align: start; }
@@ -140,6 +170,8 @@
       a { color: inherit; text-decoration: none; }
       @page { size: A4 landscape; margin: 8mm; }
     }
+
+    @yield('print_styles')
   </style>
 </head>
 <body>
@@ -159,7 +191,9 @@
 
     @yield('content')
 
-    <p class="note">{{ __('sponsors.report.footer') }} — {{ now()->format('Y-m-d H:i') }}</p>
+    <footer class="report-footer">
+      <img class="report-seal" src="{{ asset('brand/bader-seal.png') }}" alt="{{ __('brand.name') }}" style="transform: translateX(8px);">
+    </footer>
   </div>
 </body>
 </html>

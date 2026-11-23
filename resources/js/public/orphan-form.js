@@ -9,24 +9,59 @@
  *   connection does not tempt a second tap
  */
 const initOrphanForm = (root) => {
-    const list = root.querySelector('[data-orphan-list]');
-    const template = root.querySelector('template[data-orphan-template]');
-    const countInput = root.querySelector('[data-orphan-count]');
-    const maxCount = Number(countInput?.max) || 15;
-    let nextIndex = list ? list.querySelectorAll('[data-orphan-item]').length : 0;
+    const selectedType = () => root.querySelector('[data-orphan-type]:checked')?.value
+        ?? root.querySelector('input[data-orphan-type][type="hidden"]')?.value;
+
+    const context = () => {
+        const lists = [...root.querySelectorAll('[data-orphan-list]')];
+        const list = lists.find((node) => {
+            const types = node.closest('[data-show-for-type]')?.dataset.showForType?.split(',') ?? [];
+
+            return types.length === 0 || types.includes(selectedType());
+        }) ?? lists[0];
+        const wrap = list?.closest('[data-show-for-type]') ?? list?.parentElement;
+
+        return {
+            list,
+            template: wrap?.querySelector('template[data-orphan-template]'),
+            countInput: wrap?.querySelector('[data-orphan-count]'),
+            maxCount: Number(wrap?.querySelector('[data-orphan-count]')?.max) || 15,
+        };
+    };
+
+    let nextIndex = Math.max(-1, ...[...root.querySelectorAll('[name^="orphans["]')].map((input) => {
+        const match = input.name.match(/^orphans\[(\d+)\]/);
+
+        return match ? Number(match[1]) : -1;
+    })) + 1;
 
     const syncType = () => {
         // Radios use :checked; locked public-update forms use a hidden [data-orphan-type] input.
-        const selected = root.querySelector('[data-orphan-type]:checked')?.value
-            ?? root.querySelector('input[data-orphan-type][type="hidden"]')?.value;
+        const selected = selectedType();
         root.querySelectorAll('[data-show-for-type]').forEach((fieldset) => {
-            const isActive = fieldset.dataset.showForType === selected;
+            const isActive = fieldset.dataset.showForType.split(',').includes(selected);
             fieldset.hidden = !isActive;
             fieldset.disabled = !isActive;
         });
+        root.querySelectorAll('[name*="[birth_place]"], [name*="[residence_area]"], [name="documents[mother_death_certificate]"]').forEach((control) => {
+            control.required = selected === 'sole_survivor';
+        });
+        root.querySelectorAll('[data-show-for-type]:not(fieldset)').forEach((element) => {
+            const isActive = element.dataset.showForType.split(',').includes(selected);
+            element.hidden = !isActive;
+            element.querySelectorAll('input, select, textarea').forEach((control) => { control.disabled = !isActive; });
+        });
+
+        if (selected === 'sole_survivor') {
+            const current = items();
+            while (current.length > 1) {
+                current.pop().remove();
+            }
+            renumber();
+        }
     };
 
-    const items = () => [...list.querySelectorAll('[data-orphan-item]')];
+    const items = () => [...(context().list?.querySelectorAll('[data-orphan-item]') ?? [])];
 
     const renumber = () => {
         const current = items();
@@ -36,16 +71,20 @@ const initOrphanForm = (root) => {
             const remove = item.querySelector('[data-orphan-remove]');
             if (remove) remove.hidden = current.length === 1;
         });
+        const { countInput } = context();
         if (countInput) countInput.value = String(current.length);
     };
 
     const addItem = () => {
+        const { list, template } = context();
+        if (!list || !template) return;
         const markup = template.innerHTML.replaceAll('__INDEX__', String(nextIndex)).replaceAll('__NUMBER__', '');
         nextIndex += 1;
         list.insertAdjacentHTML('beforeend', markup);
     };
 
     const resizeTo = (wanted) => {
+        const { maxCount } = context();
         const target = Math.min(maxCount, Math.max(1, Math.round(wanted) || 1));
         while (items().length < target) addItem();
         while (items().length > target) items().at(-1).remove();
@@ -53,12 +92,16 @@ const initOrphanForm = (root) => {
     };
 
     root.querySelectorAll('[data-orphan-type]').forEach((radio) => radio.addEventListener('change', syncType));
-    countInput?.addEventListener('change', () => resizeTo(Number(countInput.value)));
-    list?.addEventListener('click', (event) => {
-        const remove = event.target.closest('[data-orphan-remove]');
-        if (!remove || items().length === 1) return;
-        remove.closest('[data-orphan-item]').remove();
-        renumber();
+    root.querySelectorAll('[data-orphan-count]').forEach((countInput) => {
+        countInput.addEventListener('change', () => resizeTo(Number(countInput.value)));
+    });
+    root.querySelectorAll('[data-orphan-list]').forEach((list) => {
+        list.addEventListener('click', (event) => {
+            const remove = event.target.closest('[data-orphan-remove]');
+            if (!remove || items().length === 1) return;
+            remove.closest('[data-orphan-item]').remove();
+            renumber();
+        });
     });
 
     const form = root.closest('form');
@@ -85,7 +128,7 @@ const initOrphanForm = (root) => {
     window.addEventListener('pageshow', (event) => { if (event.persisted) setSending(false); });
 
     syncType();
-    if (list && template) renumber();
+    if (context().list && context().template) renumber();
 };
 
 export const initOrphanForms = () => {

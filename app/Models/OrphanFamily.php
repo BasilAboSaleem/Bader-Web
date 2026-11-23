@@ -22,7 +22,9 @@ class OrphanFamily extends Model
 
     public const TYPE_WIDOW_FAMILY = 'widow_family';
 
-    public const TYPES = [self::TYPE_ORPHAN, self::TYPE_WIDOW_FAMILY];
+    public const TYPE_SOLE_SURVIVOR = 'sole_survivor';
+
+    public const TYPES = [self::TYPE_ORPHAN, self::TYPE_WIDOW_FAMILY, self::TYPE_SOLE_SURVIVOR];
 
     public const SOURCE_WEBSITE = 'website';
 
@@ -51,6 +53,8 @@ class OrphanFamily extends Model
     /** Attachments every registration must carry. */
     public const DOCUMENTS = ['father_death_certificate', 'martyr_certificate', 'mother_id'];
 
+    public const SOLE_SURVIVOR_DOCUMENTS = ['father_death_certificate', 'martyr_certificate', 'mother_id', 'mother_death_certificate'];
+
     public const MAX_ORPHANS = 15;
 
     protected $fillable = [
@@ -68,6 +72,8 @@ class OrphanFamily extends Model
         'mother_full_name',
         'mother_national_id',
         'mother_birth_date',
+        'mother_death_date',
+        'mother_death_cause',
         'mother_passport_number',
         'mother_residence_area',
         'mother_neighborhood',
@@ -76,6 +82,18 @@ class OrphanFamily extends Model
         'mother_birth_place',
         'mother_nationality',
         'mother_phone',
+        'guardian_full_name',
+        'guardian_national_id',
+        'guardian_birth_date',
+        'guardian_passport_number',
+        'guardian_relation',
+        'guardian_residence_area',
+        'guardian_neighborhood',
+        'guardian_nearest_landmark',
+        'guardian_birth_country',
+        'guardian_birth_place',
+        'guardian_nationality',
+        'guardian_phone',
         'documents',
         'review_notes',
         'reviewed_by',
@@ -90,6 +108,8 @@ class OrphanFamily extends Model
         return [
             'father_death_date' => 'date',
             'mother_birth_date' => 'date',
+            'mother_death_date' => 'date',
+            'guardian_birth_date' => 'date',
             'sponsorship_amount' => 'decimal:2',
             'documents' => 'array',
             'reviewed_at' => 'datetime',
