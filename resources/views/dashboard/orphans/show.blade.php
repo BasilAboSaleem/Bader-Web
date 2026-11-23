@@ -73,7 +73,7 @@
     <div class="min-w-0 space-y-6">
 
       <div class="{{ $card }}">
-        <h2 class="{{ $cardTitle }}">{{ __('sponsors.report.form_heading') }}</h2>
+        <h2 class="{{ $cardTitle }}">{{ $family->type === OrphanFamily::TYPE_SOLE_SURVIVOR ? __('sponsors.report.form_heading_sole_survivor') : __('sponsors.report.form_heading') }}</h2>
         @include('sponsor.partials.case-tables', [
             'family' => $family,
             'sponsorship' => $family->activeSponsorships->first() ?? $family->sponsorships->sortByDesc('started_at')->first(),

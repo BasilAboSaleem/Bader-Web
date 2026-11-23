@@ -84,7 +84,7 @@
                                 <span class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-sm font-bold text-subtle">$</span>
                                 <input type="number" min="1" max="1000000" step="any" inputmode="decimal" class="field-input min-h-12 ps-7" placeholder="{{ __('donation.other_amount') }}" value="{{ $isPresetAmount ? '' : $selectedAmount }}" data-amount-input>
                             </label>
-                        </div>
+                    </div>
 
                         <div class="mt-6">
                             <p class="field-label">{{ __('donate_page.category') }}</p>
@@ -123,7 +123,7 @@
                                 <input type="checkbox" name="is_anonymous" value="1" class="h-4 w-4 rounded accent-forest-700" @checked(old('is_anonymous'))>
                                 {{ __('donate_page.anonymous') }}
                             </label>
-                        </div>
+                    </div>
                     </fieldset>
 
                     {{-- Gift --}}
@@ -172,7 +172,7 @@
                                     <textarea name="gift_message" rows="2" maxlength="500" class="field-input" data-gift-bind="message">{{ old('gift_message', $gift['message']) }}</textarea>
                                 </label>
                             </div>
-                        </div>
+                    </div>
                     </fieldset>
                     @endif
 
@@ -196,7 +196,7 @@
                                     </span>
                                 </label>
                             @endforeach
-                        </div>
+                    </div>
 
                         @if (in_array('stripe', $paymentMethods, true))
                             <div class="mt-4 flex flex-wrap items-center gap-2" data-card-fields>
@@ -204,7 +204,7 @@
                                 <span class="payment-badge">Mastercard</span>
                                 <span class="payment-badge">Apple Pay</span>
                                 <span class="text-xs text-subtle">{{ __('donate_page.stripe_redirect') }}</span>
-                            </div>
+                    </div>
                         @endif
 
                         <div class="mt-5 space-y-4 rounded-2xl bg-paper-2 p-5" data-bank-fields>
@@ -227,7 +227,7 @@
                                 <x-bader.icon name="info" class="h-4 w-4" />
                                 {{ __('donate_page.bank_details_link') }}
                             </a>
-                        </div>
+                    </div>
                     </fieldset>
                 </div>
 
@@ -263,7 +263,7 @@
                                 </div>
                             </dl>
                         </div>
-                    </div>
+                </div>
 
                     @if ($giftEnabled)
                         <div class="gift-card" data-gift-preview data-gift-summary>

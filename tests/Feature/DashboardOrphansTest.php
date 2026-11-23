@@ -352,6 +352,19 @@ class DashboardOrphansTest extends TestCase
             'residence_area' => 'nuseirat_camp',
         ]);
 
+        $this->actingAs($admin)->get(route('dashboard.orphans.show', $family))
+            ->assertOk()
+            ->assertSeeInOrder([
+                __('orphans.section.orphans'),
+                __('orphans.section.guardian'),
+                __('orphans.section.father'),
+                __('orphans.section.deceased_mother'),
+            ])
+            ->assertSee('خالد أحمد النجار')
+            ->assertSee('غزة')
+            ->assertSee(__('orphans.area.nuseirat_camp'))
+            ->assertDontSee(__('orphans.section.contact'));
+
         $this->actingAs($admin)->get(route('dashboard.orphans.print', $family))
             ->assertOk()
             ->assertSee(__('sponsors.report.form_heading_sole_survivor'))

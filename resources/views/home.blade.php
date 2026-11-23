@@ -42,5 +42,5 @@
                 <x-bader.trust-pillars />
                 @break
         @endswitch
-    @endforeach
+                @endforeach
 @endsection
