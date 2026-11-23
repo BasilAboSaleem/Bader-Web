@@ -10,12 +10,7 @@
       <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ __('dashboard.module.donations') }}</h1>
       <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('dashboard.donations_subtitle') }}</p>
     </div>
-    <a href="{{ route('dashboard.donations.create') }}" class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-theme-xs hover:bg-brand-600 transition">
-      <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-      </svg>
-      {{ __('dashboard.record_offline_donation') }}
-    </a>
+    <p class="text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('donation.stripe_only_notice') }}</p>
   </div>
 
   @if (session('status'))

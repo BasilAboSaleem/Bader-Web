@@ -35,54 +35,14 @@ class DonationController extends Controller
         return view('dashboard.donations.index', compact('donations', 'campaigns', 'status', 'campaignId', 'totalVerified', 'pendingCount'));
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
-        return view('dashboard.donations.form', [
-            'donation' => new Donation([
-                'currency_ar' => 'دولار أمريكي',
-                'currency_en' => 'USD',
-                'payment_method' => 'bank_transfer',
-                'status' => 'verified',
-                'transfer_date' => now()->toDateString(),
-            ]),
-            'campaigns' => Campaign::all(),
-            'isEdit' => false,
-        ]);
+        return redirect()->route('dashboard.donations.index');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'donor_name' => ['nullable', 'string', 'max:255'],
-            'donor_email' => ['nullable', 'email', 'max:255'],
-            'donor_phone' => ['nullable', 'string', 'max:50'],
-            'campaign_id' => ['nullable', 'exists:campaigns,id'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'currency_ar' => ['nullable', 'string', 'max:50'],
-            'currency_en' => ['nullable', 'string', 'max:50'],
-            'payment_method' => ['required', 'in:bank_transfer,cash,cheque,other'],
-            'reference_number' => ['nullable', 'string', 'max:100'],
-            'transfer_date' => ['nullable', 'date'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-            'status' => ['required', 'in:pending,verified,rejected'],
-        ]);
-
-        if ($validated['status'] === 'verified') {
-            $validated['verified_at'] = now();
-        }
-
-        $donation = Donation::create($validated);
-
-        // Sync campaign raised amount if verified
-        if ($donation->status === 'verified' && $donation->campaign_id) {
-            $campaign = Campaign::find($donation->campaign_id);
-            if ($campaign) {
-                $campaign->increment('raised_amount', (float) $donation->amount);
-            }
-        }
-
-        return redirect()->route('dashboard.donations.index')
-            ->with('status', __('dashboard.saved_successfully'));
+        abort(403);
     }
 
     public function edit(Donation $donation): View
@@ -125,6 +85,10 @@ class DonationController extends Controller
 
     public function verify(Donation $donation): RedirectResponse
     {
+        if ($donation->payment_method !== 'stripe' || blank($donation->stripe_session_id)) {
+            abort(403);
+        }
+
         $donation->update([
             'status' => 'verified',
             'verified_at' => now(),

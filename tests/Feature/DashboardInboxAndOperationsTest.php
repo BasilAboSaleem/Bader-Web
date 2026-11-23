@@ -160,33 +160,13 @@ class DashboardInboxAndOperationsTest extends TestCase
 
         // 1. View Index and Create Form
         $this->actingAs($admin)->get(route('dashboard.donations.index'))->assertOk();
-        $this->actingAs($admin)->get(route('dashboard.donations.create'))->assertOk();
-
-        // 2. Store a verified donation directly -> increments campaign raised amount
-        $storeResponse = $this->actingAs($admin)->post(route('dashboard.donations.store'), [
-            'donor_name' => 'شركة النماء للتجارة',
-            'donor_email' => 'finance@namaa.ps',
-            'donor_phone' => '+970 594445566',
-            'campaign_id' => $campaign->id,
+        $this->actingAs($admin)->get(route('dashboard.donations.create'))->assertRedirect(route('dashboard.donations.index'));
+        $this->actingAs($admin)->post(route('dashboard.donations.store'), [
             'amount' => 3000.00,
-            'currency_ar' => 'دولار أمريكي',
-            'currency_en' => 'USD',
             'payment_method' => 'bank_transfer',
-            'reference_number' => 'TXN-778899',
-            'transfer_date' => '2026-09-22',
-            'notes' => 'تحويل بنكي مباشر لحساب المؤسسة',
             'status' => 'verified',
-        ]);
-
-        $storeResponse->assertRedirect(route('dashboard.donations.index'));
-        $this->assertDatabaseHas('donations', [
-            'donor_name' => 'شركة النماء للتجارة',
-            'amount' => 3000.00,
-            'status' => 'verified',
-        ]);
-
-        $campaign->refresh();
-        $this->assertEquals(8000.00, (float) $campaign->raised_amount);
+        ])->assertForbidden();
+        $this->assertSame(5000.0, (float) $campaign->fresh()->raised_amount);
 
         // 3. Store a pending donation and verify via verify action
         $pendingDonation = Donation::create([
@@ -201,15 +181,15 @@ class DashboardInboxAndOperationsTest extends TestCase
         ]);
 
         $verifyResponse = $this->actingAs($admin)->patch(route('dashboard.donations.verify', $pendingDonation));
-        $verifyResponse->assertRedirect(route('dashboard.donations.index'));
+        $verifyResponse->assertForbidden();
 
         $this->assertDatabaseHas('donations', [
             'id' => $pendingDonation->id,
-            'status' => 'verified',
+            'status' => 'pending',
         ]);
 
         $campaign->refresh();
-        $this->assertEquals(9200.00, (float) $campaign->raised_amount);
+        $this->assertEquals(5000.00, (float) $campaign->raised_amount);
 
         // 4. Delete Donation
         $deleteResponse = $this->actingAs($admin)->delete(route('dashboard.donations.destroy', $pendingDonation));

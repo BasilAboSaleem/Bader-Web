@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Campaign;
 use App\Models\CompletedProject;
-use App\Models\Donation;
 use App\Models\Facility;
 use App\Models\Faq;
 use App\Models\Program;
@@ -16,7 +15,6 @@ use App\Support\SiteSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class PublicPageController extends Controller
@@ -271,34 +269,13 @@ class PublicPageController extends Controller
             ? $requestedAmount + 0
             : ($target['amounts'][1] ?? $target['amounts'][0]);
 
-        $defaultFrequency = $target['type'] === 'sponsorship' ? Donation::FREQUENCY_MONTHLY : Donation::FREQUENCY_ONCE;
-        $frequency = in_array($query('frequency'), [Donation::FREQUENCY_ONCE, Donation::FREQUENCY_MONTHLY], true) ? $query('frequency') : $defaultFrequency;
-        if (! $target['allows_monthly']) {
-            $frequency = Donation::FREQUENCY_ONCE;
-        }
-
-        $categories = SiteSettings::donationCategories();
-        $category = array_key_exists($query('category'), $categories) ? $query('category') : 'general';
-
-        $giftDesigns = SiteSettings::giftDesigns();
+        $selectedCampaignId = $target['type'] === 'campaign' ? $target['id'] : null;
 
         return view('pages.donate', [
-            'target' => $target,
+            'campaigns' => Campaign::published()->orderBy('order')->orderBy('title_ar')->get(),
+            'selectedCampaignId' => $selectedCampaignId,
             'amount' => $amount,
-            'frequency' => $frequency,
-            'category' => $category,
-            'categories' => $categories,
-            'paymentMethods' => $stripe->isAvailable() ? ['stripe', 'bank_transfer'] : ['bank_transfer'],
-            'giftEnabled' => SiteSettings::giftEnabled(),
-            'giftDesigns' => $giftDesigns,
-            'gift' => [
-                'enabled' => SiteSettings::giftEnabled() && $request->boolean('gift'),
-                'design' => array_key_exists($query('gift_design'), $giftDesigns) ? $query('gift_design') : array_key_first($giftDesigns),
-                'recipient_name' => Str::limit($query('gift_recipient_name'), 255, ''),
-                'recipient_contact' => Str::limit($query('gift_recipient_contact'), 255, ''),
-                'sender_name' => Str::limit($query('gift_sender_name'), 255, ''),
-                'message' => Str::limit($query('gift_message'), 500, ''),
-            ],
+            'stripeReady' => $stripe->isLive(),
         ]);
     }
 

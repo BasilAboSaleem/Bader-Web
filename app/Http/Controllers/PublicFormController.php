@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Donation;
 use App\Models\FormSubmission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -150,49 +149,6 @@ class PublicFormController extends Controller
 
     public function notifyTransfer(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'donor_name' => ['nullable', 'string', 'max:255'],
-            'donor_email' => ['nullable', 'email', 'max:255'],
-            'donor_phone' => ['nullable', 'string', 'max:50'],
-            'campaign_id' => ['nullable', 'exists:campaigns,id'],
-            'amount' => ['required', 'numeric', 'min:1'],
-            'reference_number' => ['required', 'string', 'max:100'],
-            'transfer_date' => ['nullable', 'date'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        Donation::create([
-            'donor_name' => $validated['donor_name'] ?? __('donation.anonymous'),
-            'donor_email' => $validated['donor_email'] ?? null,
-            'donor_phone' => $validated['donor_phone'] ?? null,
-            'campaign_id' => $validated['campaign_id'] ?? null,
-            'amount' => $validated['amount'],
-            'payment_method' => 'bank_transfer',
-            'reference_number' => $validated['reference_number'],
-            'transfer_date' => $validated['transfer_date'] ?? now()->toDateString(),
-            'notes' => $validated['notes'] ?? null,
-            'status' => 'pending',
-        ]);
-
-        // Also create a form submission entry so it's surfaced immediately in the inbox
-        FormSubmission::create([
-            'type' => 'donation_transfer',
-            'name' => $validated['donor_name'] ?? __('donation.anonymous'),
-            'email' => $validated['donor_email'] ?? null,
-            'phone' => $validated['donor_phone'] ?? null,
-            'subject' => __('donation.transfer_notice_subject'),
-            'message' => __('donation.transfer_notice_message', [
-                'amount' => $validated['amount'],
-                'ref' => $validated['reference_number'],
-            ]),
-            'payload' => [
-                'amount' => $validated['amount'],
-                'reference_number' => $validated['reference_number'],
-                'campaign_id' => $validated['campaign_id'] ?? null,
-            ],
-            'status' => 'unread',
-        ]);
-
-        return back()->with('success_message', __('form.transfer.success'));
+        return back()->withErrors(['reference_number' => __('donation.gateway_unavailable')]);
     }
 }

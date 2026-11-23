@@ -4,8 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Campaign;
 use App\Models\Donation;
-use App\Models\FormSubmission;
-use App\Models\SponsorshipCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -14,177 +12,135 @@ class DonationPaymentTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_card_donation_redirects_to_checkout_and_completes_in_simulation_mode(): void
+    public function test_checkout_sends_the_visitor_to_stripe_without_storing_a_donation(): void
     {
-        $response = $this->post(route('donate.checkout'), [
-            'target_type' => 'general',
-            'amount' => 100,
-            'donation_category' => 'sadaqah',
-            'donor_name' => 'John Doe',
-            'donor_email' => 'john@example.com',
-            'payment_method' => 'stripe',
+        config(['services.stripe.secret' => 'sk_test_bader']);
+        $campaign = Campaign::factory()->create(['raised_amount' => 100]);
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions' => Http::response([
+                'id' => 'cs_paid_campaign',
+                'url' => 'https://checkout.stripe.com/c/pay/cs_paid_campaign',
+            ]),
         ]);
 
-        $donation = Donation::sole();
-        $this->assertSame('general', $donation->target_type);
-        $this->assertSame('sadaqah', $donation->donation_category);
-        $this->assertSame(Donation::FREQUENCY_ONCE, $donation->frequency);
-        $this->assertStringStartsWith('BDR-', $donation->receipt_number);
-        $response->assertRedirect(route('donate.success', ['session_id' => $donation->stripe_session_id]));
+        $this->post(route('donate.checkout'), [
+            'campaign_id' => $campaign->id,
+            'amount' => 50,
+        ])->assertRedirect('https://checkout.stripe.com/c/pay/cs_paid_campaign');
 
-        $this->get(route('donate.success', ['session_id' => $donation->stripe_session_id]))
+        $this->assertDatabaseCount('donations', 0);
+        $this->assertSame(100.0, (float) $campaign->fresh()->raised_amount);
+        Http::assertSent(fn ($request): bool => $request->data()['metadata']['campaign_id'] === (string) $campaign->id
+            && $request->data()['line_items'][0]['price_data']['unit_amount'] === 5000
+            && ! isset($request->data()['customer_email']));
+    }
+
+    public function test_direct_donation_is_recorded_only_after_stripe_reports_it_paid(): void
+    {
+        config(['services.stripe.secret' => 'sk_test_bader']);
+        $this->fakePaidSession('cs_direct', 2500, '');
+
+        $this->get(route('donate.success', ['session_id' => 'cs_direct']))
             ->assertOk()
-            ->assertSee($donation->receipt_number);
+            ->assertSee('$25');
 
-        $this->assertSame('completed', $donation->fresh()->status);
-    }
-
-    public function test_bank_transfer_donation_to_campaign_is_recorded_as_pending_and_sent_to_inbox(): void
-    {
-        $campaign = Campaign::factory()->create();
-
-        $response = $this->post(route('donate.checkout'), [
-            'target_type' => 'campaign',
-            'target_id' => $campaign->id,
-            'amount' => 40,
-            'frequency' => 'monthly',
-            'donation_category' => 'general',
-            'payment_method' => 'bank_transfer',
-            'reference_number' => 'TRX-5512',
-        ]);
-
-        $donation = Donation::sole();
-        $response->assertRedirect(route('donate.success', ['receipt' => $donation->receipt_number]));
-        $this->assertSame('pending', $donation->status);
-        $this->assertSame($campaign->id, $donation->campaign_id);
-        $this->assertSame(Donation::FREQUENCY_MONTHLY, $donation->frequency);
-        $this->assertSame(2500.0, (float) $campaign->fresh()->raised_amount);
-        $this->assertSame($donation->id, FormSubmission::sole()->payload['donation_id']);
-    }
-
-    public function test_donation_to_unpublished_campaign_falls_back_to_general(): void
-    {
-        $campaign = Campaign::factory()->draft()->create();
-
-        $this->post(route('donate.checkout'), [
-            'target_type' => 'campaign',
-            'target_id' => $campaign->id,
-            'amount' => 15,
-            'donation_category' => 'general',
-            'payment_method' => 'bank_transfer',
-            'reference_number' => 'TRX-1',
-        ])->assertRedirect();
-
-        $donation = Donation::sole();
-        $this->assertSame('general', $donation->target_type);
-        $this->assertNull($donation->campaign_id);
-    }
-
-    public function test_completed_sponsorship_donation_marks_the_case_as_sponsored(): void
-    {
-        $case = SponsorshipCase::factory()->create();
-
-        $this->post(route('donate.checkout'), [
-            'target_type' => 'sponsorship',
-            'target_id' => $case->id,
-            'amount' => 40,
-            'frequency' => 'monthly',
-            'donation_category' => 'orphans',
-            'donor_email' => 'sponsor@example.com',
-            'payment_method' => 'stripe',
-        ]);
-
-        $donation = Donation::sole();
-        $this->assertSame($case->id, $donation->sponsorship_case_id);
-
-        $this->get(route('donate.success', ['session_id' => $donation->stripe_session_id]))->assertOk();
-
-        $this->assertSame(SponsorshipCase::STATUS_SPONSORED, $case->fresh()->status);
-    }
-
-    public function test_gift_donation_requires_a_recipient_and_stores_the_card_details(): void
-    {
-        config(['bader.gift_enabled' => true]);
-
-        $giftDonation = [
-            'target_type' => 'general',
+        $this->assertDatabaseHas('donations', [
+            'stripe_session_id' => 'cs_direct',
             'amount' => 25,
-            'donation_category' => 'sadaqah',
-            'payment_method' => 'bank_transfer',
-            'reference_number' => 'TRX-77',
-            'is_gift' => '1',
-            'gift_card_design' => 'eid_fitr',
-            'gift_message' => 'Eid Mubarak',
-        ];
-
-        $this->post(route('donate.checkout'), $giftDonation)->assertSessionHasErrors('gift_recipient_name');
-
-        $this->post(route('donate.checkout'), $giftDonation + ['gift_recipient_name' => 'Mariam'])->assertRedirect();
-
-        $donation = Donation::sole();
-        $this->assertTrue($donation->is_gift);
-        $this->assertSame('Mariam', $donation->gift_recipient_name);
-        $this->assertSame('eid_fitr', $donation->giftCard()['key']);
+            'target_type' => 'general',
+            'campaign_id' => null,
+            'payment_method' => 'stripe',
+            'status' => 'verified',
+            'is_anonymous' => true,
+            'donor_name' => null,
+        ]);
     }
 
-    public function test_bank_transfer_requires_a_reference_number(): void
+    public function test_paid_campaign_session_increments_the_campaign_once(): void
     {
-        $this->post(route('donate.checkout'), [
-            'target_type' => 'general',
-            'amount' => 15,
-            'donation_category' => 'general',
-            'payment_method' => 'bank_transfer',
-        ])->assertSessionHasErrors('reference_number');
+        config(['services.stripe.secret' => 'sk_test_bader']);
+        $campaign = Campaign::factory()->create(['raised_amount' => 100]);
+        $this->fakePaidSession('cs_campaign', 5000, (string) $campaign->id);
+
+        $this->get(route('donate.success', ['session_id' => 'cs_campaign']))->assertOk();
+        $this->get(route('donate.success', ['session_id' => 'cs_campaign']))->assertOk();
+
+        $this->assertSame(1, Donation::query()->count());
+        $this->assertSame(150.0, (float) $campaign->fresh()->raised_amount);
+    }
+
+    public function test_unpaid_or_mismatched_stripe_sessions_create_nothing(): void
+    {
+        config(['services.stripe.secret' => 'sk_test_bader']);
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions/cs_unpaid' => Http::response([
+                'id' => 'cs_unpaid',
+                'payment_status' => 'unpaid',
+                'mode' => 'payment',
+                'currency' => 'usd',
+                'amount_total' => 5000,
+                'metadata' => ['amount' => '50.00', 'campaign_id' => ''],
+            ]),
+            'https://api.stripe.com/v1/checkout/sessions/cs_mismatch' => Http::response([
+                'id' => 'cs_mismatch',
+                'payment_status' => 'paid',
+                'mode' => 'payment',
+                'currency' => 'usd',
+                'amount_total' => 100,
+                'metadata' => ['amount' => '50.00', 'campaign_id' => ''],
+            ]),
+        ]);
+
+        $this->get(route('donate.success', ['session_id' => 'cs_unpaid']))->assertOk();
+        $this->get(route('donate.success', ['session_id' => 'cs_mismatch']))->assertOk();
 
         $this->assertDatabaseCount('donations', 0);
     }
 
-    public function test_unpaid_live_session_does_not_complete_the_donation(): void
+    public function test_checkout_without_stripe_keys_stores_nothing(): void
     {
-        config(['services.stripe.secret' => 'sk_test_live_key']);
-        Http::fake(['api.stripe.com/*' => Http::response(['payment_status' => 'unpaid'])]);
-        $donation = Donation::create([
+        config(['services.stripe.secret' => '']);
+
+        $this->post(route('donate.checkout'), ['amount' => 50])
+            ->assertRedirect()
+            ->assertSessionHasErrors('amount');
+
+        $this->assertDatabaseCount('donations', 0);
+    }
+
+    public function test_unpublished_campaign_is_rejected_before_stripe(): void
+    {
+        config(['services.stripe.secret' => 'sk_test_bader']);
+        $campaign = Campaign::factory()->draft()->create();
+
+        $this->post(route('donate.checkout'), [
+            'campaign_id' => $campaign->id,
             'amount' => 50,
-            'payment_method' => 'stripe',
-            'stripe_session_id' => 'cs_live_unpaid',
-            'status' => 'pending',
-        ]);
+        ])->assertSessionHasErrors('campaign_id');
 
-        $this->get(route('donate.success', ['session_id' => 'cs_live_unpaid']))->assertOk();
-
-        $this->assertSame('pending', $donation->fresh()->status);
+        $this->assertDatabaseCount('donations', 0);
     }
 
     public function test_webhook_with_invalid_signature_is_rejected(): void
     {
         config(['services.stripe.webhook_secret' => 'whsec_test']);
-        $donation = Donation::create([
-            'amount' => 50,
-            'payment_method' => 'stripe',
-            'stripe_session_id' => 'cs_signed',
-            'status' => 'pending',
-        ]);
 
         $this->call('POST', route('donate.webhook'), [], [], [], [
             'HTTP_STRIPE_SIGNATURE' => 't='.time().',v1=forged',
             'CONTENT_TYPE' => 'application/json',
         ], $this->completedSessionPayload('cs_signed'))->assertStatus(400);
 
-        $this->assertSame('pending', $donation->fresh()->status);
+        $this->assertDatabaseCount('donations', 0);
     }
 
-    public function test_signed_webhook_completes_the_donation_and_updates_the_campaign_total(): void
+    public function test_signed_webhook_records_the_paid_session_from_stripe(): void
     {
-        config(['services.stripe.webhook_secret' => 'whsec_test']);
-        $campaign = Campaign::factory()->create(['raised_amount' => 100]);
-        $donation = Donation::create([
-            'amount' => 50,
-            'target_type' => 'campaign',
-            'campaign_id' => $campaign->id,
-            'payment_method' => 'stripe',
-            'stripe_session_id' => 'cs_signed',
-            'status' => 'pending',
+        config([
+            'services.stripe.secret' => 'sk_test_bader',
+            'services.stripe.webhook_secret' => 'whsec_test',
         ]);
+        $campaign = Campaign::factory()->create(['raised_amount' => 100]);
+        $this->fakePaidSession('cs_signed', 5000, (string) $campaign->id);
         $payload = $this->completedSessionPayload('cs_signed');
         $timestamp = time();
         $signature = hash_hmac('sha256', $timestamp.'.'.$payload, 'whsec_test');
@@ -194,15 +150,38 @@ class DonationPaymentTest extends TestCase
             'CONTENT_TYPE' => 'application/json',
         ], $payload)->assertOk();
 
-        $this->assertSame('completed', $donation->fresh()->status);
+        $this->assertDatabaseHas('donations', [
+            'stripe_session_id' => 'cs_signed',
+            'campaign_id' => $campaign->id,
+            'status' => 'verified',
+        ]);
         $this->assertSame(150.0, (float) $campaign->fresh()->raised_amount);
+    }
+
+    private function fakePaidSession(string $sessionId, int $cents, string $campaignId): void
+    {
+        Http::fake([
+            'https://api.stripe.com/v1/checkout/sessions/'.$sessionId => Http::response([
+                'id' => $sessionId,
+                'payment_status' => 'paid',
+                'mode' => 'payment',
+                'currency' => 'usd',
+                'amount_total' => $cents,
+                'payment_intent' => 'pi_'.$sessionId,
+                'metadata' => [
+                    'amount' => number_format($cents / 100, 2, '.', ''),
+                    'campaign_id' => $campaignId,
+                    'target_type' => $campaignId === '' ? 'general' : 'campaign',
+                ],
+            ]),
+        ]);
     }
 
     private function completedSessionPayload(string $sessionId): string
     {
         return json_encode([
             'type' => 'checkout.session.completed',
-            'data' => ['object' => ['id' => $sessionId, 'payment_status' => 'paid', 'payment_intent' => 'pi_123']],
+            'data' => ['object' => ['id' => $sessionId, 'payment_status' => 'paid']],
         ]);
     }
 }

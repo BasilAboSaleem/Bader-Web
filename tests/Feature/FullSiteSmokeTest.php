@@ -100,6 +100,7 @@ class FullSiteSmokeTest extends TestCase
         foreach ($this->getRoutes(fn (string $name): bool => str_starts_with($name, 'dashboard') && ! in_array($name, [
             'dashboard.orphans.document',
             'dashboard.orphans.photo',
+            'dashboard.donations.create',
         ], true)) as $route) {
             $parameters = [];
 

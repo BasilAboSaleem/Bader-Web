@@ -120,11 +120,9 @@ class PublicGivingPagesTest extends TestCase
         ]))
             ->assertOk()
             ->assertSee($campaign->title_ar)
-            ->assertSee('name="target_type" value="campaign"', false)
-            ->assertSee('name="target_id" value="'.$campaign->id.'"', false)
+            ->assertSee('value="'.$campaign->id.'" selected', false)
             ->assertSee('name="amount" value="40"', false)
-            ->assertSee('name="frequency" value="monthly"', false)
-            ->assertSee('value="zakat" class="peer sr-only" checked', false);
+            ->assertDontSee('name="frequency"', false);
     }
 
     public function test_donate_page_ignores_invalid_prefill_values(): void
@@ -132,33 +130,27 @@ class PublicGivingPagesTest extends TestCase
         $campaign = Campaign::factory()->create(['allows_monthly' => false]);
         $draft = Campaign::factory()->draft()->create();
 
-        $this->get(route('donate', ['target_type' => 'campaign', 'target_id' => $campaign->id, 'frequency' => 'monthly', 'amount' => '-5']))
+        $this->get(route('donate', ['target_type' => 'campaign', 'target_id' => $campaign->id, 'amount' => '-5']))
             ->assertOk()
-            ->assertSee('name="frequency" value="once"', false)
-            ->assertDontSee('data-frequency-option', false);
+            ->assertDontSee('name="amount" value="-5"', false);
 
-        $this->get(route('donate', ['target_type' => 'campaign', 'target_id' => $draft->id, 'category' => 'unknown']))
+        $this->get(route('donate', ['target_type' => 'campaign', 'target_id' => $draft->id]))
             ->assertOk()
-            ->assertSee('name="target_type" value="general"', false)
-            ->assertDontSee('name="target_id"', false)
-            ->assertSee('value="general" class="peer sr-only" checked', false);
+            ->assertDontSee('value="'.$draft->id.'"', false);
     }
 
-    public function test_donate_page_prefills_gift_details_from_the_gift_page(): void
+    public function test_donate_page_does_not_ask_for_donor_or_gift_details(): void
     {
         config(['bader.gift_enabled' => true]);
 
         $this->get(route('donate', [
             'gift' => 1,
-            'gift_design' => 'mother',
             'gift_recipient_name' => 'Mariam',
-            'gift_message' => 'With love',
         ]))
             ->assertOk()
-            ->assertSee('name="is_gift" value="1" class="toggle-switch" checked', false)
-            ->assertSee('value="mother" class="sr-only"', false)
-            ->assertSee('value="Mariam"', false)
-            ->assertSee('With love');
+            ->assertDontSee('name="donor_name"', false)
+            ->assertDontSee('name="is_gift"', false)
+            ->assertDontSee('name="payment_method"', false);
     }
 
     public function test_success_page_shows_a_localized_receipt_with_the_gift_card(): void

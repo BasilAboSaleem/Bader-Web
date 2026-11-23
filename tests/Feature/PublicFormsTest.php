@@ -146,21 +146,10 @@ class PublicFormsTest extends TestCase
             'notes' => 'تحويل لصالح حفر بئر ماء',
         ]);
 
-        $response->assertSessionHas('success_message');
-
-        // Check donation record created as pending
-        $this->assertDatabaseHas('donations', [
-            'donor_name' => 'فاعل خير غزة',
-            'amount' => 250.00,
-            'reference_number' => 'BM-99882211',
-            'status' => 'pending',
-        ]);
-
-        // Check inbox entry created
-        $this->assertDatabaseHas('form_submissions', [
+        $response->assertSessionHasErrors('reference_number');
+        $this->assertDatabaseCount('donations', 0);
+        $this->assertDatabaseMissing('form_submissions', [
             'type' => 'donation_transfer',
-            'name' => 'فاعل خير غزة',
-            'status' => 'unread',
         ]);
     }
 

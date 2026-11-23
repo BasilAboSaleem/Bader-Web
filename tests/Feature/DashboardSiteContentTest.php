@@ -270,16 +270,13 @@ class DashboardSiteContentTest extends TestCase
 
         $this->get(route('donate'))
             ->assertOk()
-            ->assertSee('value="education"', false)
-            ->assertSee('value="general"', false)
-            ->assertDontSee('value="zakat"', false);
+            ->assertDontSee('name="donation_category"', false);
 
-        $donation = ['target_type' => 'general', 'amount' => 50, 'payment_method' => 'bank_transfer', 'reference_number' => 'TRX-1'];
+        config(['services.stripe.secret' => '']);
 
-        $this->post(route('donate.checkout'), $donation + ['donation_category' => 'zakat'])
-            ->assertSessionHasErrors('donation_category');
-        $this->post(route('donate.checkout'), $donation + ['donation_category' => 'education'])
-            ->assertSessionHasNoErrors();
+        $this->post(route('donate.checkout'), ['amount' => 50])
+            ->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('donations', 0);
     }
 
     public function test_institutional_page_cards_can_be_added_beyond_the_defaults_and_removed(): void
