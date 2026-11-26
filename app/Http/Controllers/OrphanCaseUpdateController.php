@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Orphan;
 use App\Models\OrphanFamily;
 use App\Support\OrphanFamilyInput;
+use App\Support\PalestinianNationalId;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -44,13 +45,16 @@ class OrphanCaseUpdateController extends Controller
                 ->withErrors(['national_id' => __('orphan_case_update.not_found')]);
         }
 
-        $validated = $request->validate([
-            'national_id' => ['required', 'digits:9'],
-        ], [], [
-            'national_id' => __('orphan_case_update.national_id'),
-        ]);
+        $digits = PalestinianNationalId::digits((string) $request->input('national_id', ''));
+        $keys = PalestinianNationalId::lookupKeys($digits);
 
-        $family = $this->findFamilyByNationalId($validated['national_id']);
+        if ($digits === '' || strlen($digits) > PalestinianNationalId::LENGTH || $keys === []) {
+            return redirect()->route('orphan-case-update')
+                ->withInput()
+                ->withErrors(['national_id' => __('palestinian_id.invalid')]);
+        }
+
+        $family = $this->findFamilyByNationalId($keys);
 
         if (! $family) {
             return redirect()->route('orphan-case-update')
@@ -162,11 +166,17 @@ class OrphanCaseUpdateController extends Controller
         return redirect()->route('orphan-case-update');
     }
 
-    private function findFamilyByNationalId(string $nationalId): ?OrphanFamily
+    /**
+     * @param  list<string>  $nationalIds
+     */
+    private function findFamilyByNationalId(array $nationalIds): ?OrphanFamily
     {
         return OrphanFamily::query()
-            ->where('mother_national_id', $nationalId)
-            ->orWhereHas('orphans', fn ($query) => $query->where('national_id', $nationalId))
+            ->where(function ($query) use ($nationalIds): void {
+                $query->whereIn('mother_national_id', $nationalIds)
+                    ->orWhereIn('guardian_national_id', $nationalIds)
+                    ->orWhereHas('orphans', fn ($orphans) => $orphans->whereIn('national_id', $nationalIds));
+            })
             ->first();
     }
 

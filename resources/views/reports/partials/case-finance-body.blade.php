@@ -97,6 +97,7 @@
           <tr>
             <th class="{{ $th }}">{{ __('sponsors.disbursements.period') }}</th>
             <th class="{{ $th }}">{{ __('sponsors.column.monthly_amount') }}</th>
+            <th class="{{ $th }}">{{ __('sponsors.disbursements.paid_on') }}</th>
             <th class="{{ $th }}">{{ __('sponsors.disbursements.notes') }}</th>
           </tr>
         </thead>
@@ -105,10 +106,11 @@
             <tr>
               <td class="{{ $td }}" dir="ltr">{{ $row['period'] }}</td>
               <td class="{{ $td }}" dir="ltr">{{ SponsorshipAmounts::format($row['amount'], $row['currency']) }}</td>
+              <td class="{{ $td }}" dir="ltr">{{ $row['paid_on'] }}</td>
               <td class="{{ $td }}">{{ $row['notes'] }}</td>
             </tr>
           @empty
-            <tr><td class="{{ $td }}" colspan="3">{{ __('sponsors.disbursements.empty') }}</td></tr>
+            <tr><td class="{{ $td }}" colspan="4">{{ __('sponsors.disbursements.empty') }}</td></tr>
           @endforelse
         </tbody>
       </table>

@@ -6,6 +6,7 @@ use App\Models\Orphan;
 use App\Models\OrphanFamily;
 use App\Models\Sponsor;
 use App\Models\Sponsorship;
+use App\Models\SponsorshipDisbursement;
 use App\Models\User;
 use App\Notifications\SponsorInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -163,6 +164,81 @@ class DashboardSponsorsTest extends TestCase
         $this->actingAs($admin)->delete(route('dashboard.sponsors.destroy', $withoutHistory))->assertRedirect(route('dashboard.sponsors.index'));
         $this->assertModelMissing($withoutHistory);
         $this->assertModelMissing($account);
+    }
+
+    public function test_an_administrator_can_correct_or_remove_a_past_sponsorship(): void
+    {
+        $admin = User::factory()->create();
+        $board = User::factory()->create(['role' => User::ROLE_BOARD_MEMBER]);
+        $past = Sponsorship::factory()->ended()->create([
+            'monthly_amount' => 80,
+            'currency' => 'USD',
+            'started_at' => '2026-01-01',
+            'ended_at' => '2026-06-01',
+        ]);
+        $active = Sponsorship::factory()->for($past->sponsor)->create();
+        $other = Sponsorship::factory()->ended()->create();
+        $paid = Sponsorship::factory()->ended()->for($past->sponsor)->create();
+        SponsorshipDisbursement::factory()->for($paid)->create();
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.sponsors.show', $past->sponsor))
+            ->assertOk()
+            ->assertSee(route('dashboard.sponsors.sponsorships.edit', [$past->sponsor, $past]), false)
+            ->assertDontSee(route('dashboard.sponsors.sponsorships.edit', [$past->sponsor, $active]), false);
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.sponsors.sponsorships.update', [$past->sponsor, $past]), [
+                'monthly_amount' => 120,
+                'currency' => 'ILS',
+                'started_at' => '2026-02-01',
+                'ended_at' => '2026-01-01',
+                'renewal_type' => Sponsorship::RENEWAL_RECURRING,
+            ])
+            ->assertSessionHasErrors('ended_at');
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.sponsors.sponsorships.update', [$past->sponsor, $past]), [
+                'monthly_amount' => 120,
+                'currency' => 'ILS',
+                'started_at' => '2026-02-01',
+                'ended_at' => '2026-07-15',
+                'renewal_type' => Sponsorship::RENEWAL_RECURRING,
+            ])
+            ->assertRedirect(route('dashboard.sponsors.show', $past->sponsor));
+
+        $past->refresh();
+        $this->assertSame('120.00', $past->monthly_amount);
+        $this->assertSame('ILS', $past->currency);
+        $this->assertSame('2026-02-01', $past->started_at->toDateString());
+        $this->assertSame('2026-07-15', $past->ended_at->toDateString());
+        $this->assertModelExists($past->family);
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.sponsors.sponsorships.update', [$past->sponsor, $active]))
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->delete(route('dashboard.sponsors.sponsorships.destroy', [$past->sponsor, $other]))
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->delete(route('dashboard.sponsors.sponsorships.destroy', [$paid->sponsor, $paid]))
+            ->assertRedirect(route('dashboard.sponsors.show', $paid->sponsor))
+            ->assertSessionHasErrors('sponsorship');
+        $this->assertModelExists($paid);
+
+        $this->actingAs($board)
+            ->delete(route('dashboard.sponsors.sponsorships.destroy', [$past->sponsor, $past]))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->delete(route('dashboard.sponsors.sponsorships.destroy', [$past->sponsor, $past]))
+            ->assertRedirect(route('dashboard.sponsors.show', $past->sponsor));
+
+        $this->assertModelMissing($past);
+        $this->assertModelExists($past->sponsor);
+        $this->assertModelExists($active);
     }
 
     public function test_the_password_link_lets_the_sponsor_choose_a_password_and_sign_in(): void

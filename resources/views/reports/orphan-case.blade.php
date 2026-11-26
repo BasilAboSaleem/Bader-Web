@@ -321,18 +321,16 @@
         <tr>
           <th>{{ __('sponsors.disbursements.period') }}</th>
           <th>{{ __('sponsors.column.beneficiary') }}</th>
-          <th>{{ __('sponsors.column.sponsor') }}</th>
           <th>{{ __('sponsors.column.monthly_amount') }}</th>
           <th>{{ __('sponsors.disbursements.paid_on') }}</th>
           <th>{{ __('sponsors.disbursements.notes') }}</th>
         </tr>
       </thead>
       <tbody>
-        @foreach ($caseDisbursements as $row)
+        @foreach ($caseDisbursements->sortBy(fn ($row): string => sprintf('%04d-%02d-%08d', $row->period_year, $row->period_month, $row->id)) as $row)
           <tr>
             <td dir="ltr">{{ $row->periodLabel() }}</td>
             <td>{{ $row->sponsorship->beneficiaryName() }}</td>
-            <td>{{ $row->sponsorship->sponsor->name }}</td>
             <td dir="ltr">{{ SponsorshipAmounts::format($row->amount, $row->currency) }}</td>
             <td dir="ltr">{{ $row->paid_on->format('Y-m-d') }}</td>
             <td>{{ $row->notes ?: '—' }}</td>

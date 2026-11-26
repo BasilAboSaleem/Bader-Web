@@ -39,7 +39,8 @@
       <input type="hidden" name="period_month" value="{{ $month }}">
       <label class="block max-w-xs">
         <span class="mb-1 block text-theme-sm font-medium text-gray-700 dark:text-gray-400">{{ __('sponsors.disbursements.paid_on') }}</span>
-        <input type="date" name="paid_on" value="{{ old('paid_on', now()->toDateString()) }}" required class="{{ $inputClass }}">
+        <input type="date" name="paid_on" value="{{ old('paid_on') }}" class="{{ $inputClass }}">
+        <span class="mt-1 block text-theme-xs text-gray-500 dark:text-gray-400">{{ __('sponsors.disbursements.paid_on_shared_hint') }}</span>
         @error('paid_on') <p class="mt-1 text-theme-xs text-error-600">{{ $message }}</p> @enderror
       </label>
 
@@ -51,6 +52,7 @@
               <th class="px-3 py-2 text-center align-middle text-theme-xs font-semibold text-gray-500">{{ __('sponsors.column.beneficiary') }}</th>
               <th class="px-3 py-2 text-center align-middle text-theme-xs font-semibold text-gray-500">{{ __('sponsors.column.sponsor') }}</th>
               <th class="px-3 py-2 text-center align-middle text-theme-xs font-semibold text-gray-500">{{ __('sponsors.column.monthly_amount') }}</th>
+              <th class="px-3 py-2 text-center align-middle text-theme-xs font-semibold text-gray-500">{{ __('sponsors.disbursements.paid_on') }}</th>
               <th class="px-3 py-2 text-center align-middle text-theme-xs font-semibold text-gray-500">{{ __('sponsors.disbursements.notes') }}</th>
             </tr>
           </thead>
@@ -71,6 +73,10 @@
                 <td class="px-3 py-3 text-center align-middle text-theme-sm text-gray-600 dark:text-gray-300">{{ $sponsorship->sponsor->name }}</td>
                 <td class="px-3 py-3 text-center align-middle">
                   <input type="number" name="rows[{{ $index }}][amount]" value="{{ old('rows.'.$index.'.amount', $paid->amount ?? $sponsorship->monthly_amount) }}" min="0.01" max="100000" step="0.01" dir="ltr" class="{{ $inputClass }} mx-auto w-32">
+                </td>
+                <td class="px-3 py-3 text-center align-middle">
+                  <input type="date" name="rows[{{ $index }}][paid_on]" value="{{ old('rows.'.$index.'.paid_on', $paid?->paid_on?->toDateString()) }}" class="{{ $inputClass }} mx-auto w-40">
+                  @error('rows.'.$index.'.paid_on') <p class="mt-1 text-theme-xs text-error-600">{{ $message }}</p> @enderror
                 </td>
                 <td class="px-3 py-3 text-center align-middle">
                   <input type="text" name="rows[{{ $index }}][notes]" value="{{ old('rows.'.$index.'.notes', $paid->notes ?? '') }}" class="{{ $inputClass }} mx-auto">

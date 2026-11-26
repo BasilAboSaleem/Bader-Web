@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Dashboard\BeneficiaryAppealController;
+use App\Http\Controllers\Dashboard\BeneficiaryFamilyController;
+use App\Http\Controllers\Dashboard\BeneficiaryProjectController;
+use App\Http\Controllers\Dashboard\BeneficiaryProjectReportController;
 use App\Http\Controllers\Dashboard\CampaignController;
 use App\Http\Controllers\Dashboard\CompletedProjectController;
 use App\Http\Controllers\Dashboard\DonationController;
@@ -21,6 +25,7 @@ use App\Http\Controllers\Dashboard\SponsorRequestController;
 use App\Http\Controllers\Dashboard\SponsorshipCaseController;
 use App\Http\Controllers\Dashboard\SponsorshipDisbursementController;
 use App\Http\Controllers\Dashboard\SponsorshipReportController;
+use App\Http\Controllers\Dashboard\SponsorSponsorshipController;
 use App\Http\Controllers\Dashboard\StoryController;
 use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\DashboardController;
@@ -213,6 +218,32 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
         ->only(['index', 'create', 'store', 'destroy'])
         ->middleware('role:'.User::ROLE_SUPER_ADMIN);
 
+    Route::middleware('role:'.implode(',', User::BENEFICIARY_ROLES))->group(function () {
+        Route::get('dashboard/beneficiaries/import', [BeneficiaryFamilyController::class, 'importForm'])->name('dashboard.beneficiaries.import');
+        Route::get('dashboard/beneficiaries/import/template', [BeneficiaryFamilyController::class, 'importTemplate'])->name('dashboard.beneficiaries.import.template');
+        Route::post('dashboard/beneficiaries/import', [BeneficiaryFamilyController::class, 'importPreview'])->name('dashboard.beneficiaries.import.preview');
+        Route::post('dashboard/beneficiaries/import/confirm', [BeneficiaryFamilyController::class, 'importCommit'])->name('dashboard.beneficiaries.import.confirm');
+        Route::get('dashboard/beneficiaries/{beneficiaryFamily}/appeals/create', [BeneficiaryAppealController::class, 'create'])->name('dashboard.beneficiaries.appeals.create');
+        Route::post('dashboard/beneficiaries/{beneficiaryFamily}/appeals', [BeneficiaryAppealController::class, 'store'])->name('dashboard.beneficiaries.appeals.store');
+        Route::get('dashboard/beneficiaries/{beneficiaryFamily}/appeals/{beneficiaryAppeal}/edit', [BeneficiaryAppealController::class, 'edit'])->name('dashboard.beneficiaries.appeals.edit');
+        Route::put('dashboard/beneficiaries/{beneficiaryFamily}/appeals/{beneficiaryAppeal}', [BeneficiaryAppealController::class, 'update'])->name('dashboard.beneficiaries.appeals.update');
+        Route::delete('dashboard/beneficiaries/{beneficiaryFamily}/appeals/{beneficiaryAppeal}', [BeneficiaryAppealController::class, 'destroy'])->name('dashboard.beneficiaries.appeals.destroy');
+        Route::resource('dashboard/beneficiaries', BeneficiaryFamilyController::class)
+            ->names('dashboard.beneficiaries')
+            ->parameters(['beneficiaries' => 'beneficiaryFamily']);
+        Route::post('dashboard/beneficiary-projects/{beneficiaryProject}/close', [BeneficiaryProjectController::class, 'close'])->name('dashboard.beneficiary-projects.close');
+        Route::get('dashboard/beneficiary-projects/{beneficiaryProject}/reports/roster', [BeneficiaryProjectReportController::class, 'roster'])->name('dashboard.beneficiary-projects.reports.roster');
+        Route::get('dashboard/beneficiary-projects/{beneficiaryProject}/reports/roster.xlsx', [BeneficiaryProjectReportController::class, 'export'])->name('dashboard.beneficiary-projects.reports.roster.export');
+        Route::post('dashboard/beneficiary-projects/{beneficiaryProject}/assign', [BeneficiaryProjectController::class, 'assignPreview'])->name('dashboard.beneficiary-projects.assign.preview');
+        Route::post('dashboard/beneficiary-projects/{beneficiaryProject}/assign/confirm', [BeneficiaryProjectController::class, 'assignCommit'])->name('dashboard.beneficiary-projects.assign.confirm');
+        Route::post('dashboard/beneficiary-projects/{beneficiaryProject}/families', [BeneficiaryProjectController::class, 'attach'])->name('dashboard.beneficiary-projects.families.attach');
+        Route::patch('dashboard/beneficiary-projects/{beneficiaryProject}/families/{beneficiaryFamily}/receipt', [BeneficiaryProjectController::class, 'updateReceipt'])->name('dashboard.beneficiary-projects.families.receipt');
+        Route::delete('dashboard/beneficiary-projects/{beneficiaryProject}/families/{beneficiaryFamily}', [BeneficiaryProjectController::class, 'detach'])->name('dashboard.beneficiary-projects.families.detach');
+        Route::resource('dashboard/beneficiary-projects', BeneficiaryProjectController::class)
+            ->names('dashboard.beneficiary-projects')
+            ->parameters(['beneficiary-projects' => 'beneficiaryProject']);
+    });
+
     Route::middleware('role:'.implode(',', User::FINANCE_REPORT_ROLES))->group(function () {
         Route::get('dashboard/reports/finance', [SponsorshipReportController::class, 'period'])->name('dashboard.reports.finance');
         Route::get('dashboard/reports/finance/print', [SponsorshipReportController::class, 'periodPrint'])->name('dashboard.reports.finance.print');
@@ -220,13 +251,19 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
 
     Route::middleware('role:'.implode(',', User::FINANCE_ROLES))->group(function () {
         Route::resource('dashboard/sponsors', SponsorController::class)->names('dashboard.sponsors')->except(['index', 'show']);
+        Route::get('dashboard/sponsors/{sponsor}/sponsorships/{sponsorship}/edit', [SponsorSponsorshipController::class, 'edit'])->scopeBindings()->name('dashboard.sponsors.sponsorships.edit');
+        Route::put('dashboard/sponsors/{sponsor}/sponsorships/{sponsorship}', [SponsorSponsorshipController::class, 'update'])->scopeBindings()->name('dashboard.sponsors.sponsorships.update');
+        Route::delete('dashboard/sponsors/{sponsor}/sponsorships/{sponsorship}', [SponsorSponsorshipController::class, 'destroy'])->scopeBindings()->name('dashboard.sponsors.sponsorships.destroy');
         Route::post('dashboard/sponsors/{sponsor}/invite', [SponsorController::class, 'invite'])->name('dashboard.sponsors.invite');
         Route::get('dashboard/sponsor-requests', [SponsorRequestController::class, 'index'])->name('dashboard.sponsor-requests.index');
         Route::patch('dashboard/sponsor-requests/{sponsorRequest}', [SponsorRequestController::class, 'update'])->name('dashboard.sponsor-requests.update');
         Route::get('dashboard/disbursements', [SponsorshipDisbursementController::class, 'index'])->name('dashboard.disbursements.index');
         Route::get('dashboard/disbursements/create', [SponsorshipDisbursementController::class, 'create'])->name('dashboard.disbursements.create');
         Route::post('dashboard/disbursements', [SponsorshipDisbursementController::class, 'store'])->name('dashboard.disbursements.store');
+        Route::patch('dashboard/disbursements/{disbursement}', [SponsorshipDisbursementController::class, 'update'])->name('dashboard.disbursements.update');
         Route::delete('dashboard/disbursements/{disbursement}', [SponsorshipDisbursementController::class, 'destroy'])->name('dashboard.disbursements.destroy');
+        Route::post('dashboard/orphans/{orphanFamily}/disbursements/prepaid', [SponsorshipDisbursementController::class, 'storePrepaid'])->name('dashboard.orphans.disbursements.prepaid');
+        Route::delete('dashboard/orphans/{orphanFamily}/sponsorship', [OrphanFamilyController::class, 'clearSponsorship'])->name('dashboard.orphans.sponsorship.clear');
     });
 
     Route::middleware('role:'.implode(',', User::SPONSOR_VIEW_ROLES))->group(function () {

@@ -1,5 +1,5 @@
 {{-- Sponsorship rows for the team: who is sponsored, in which file, for how much and since when. --}}
-@props(['sponsorships', 'showSponsor' => false])
+@props(['sponsorships', 'showSponsor' => false, 'editable' => false])
 
 @php
   use App\Support\SponsorshipAmounts;
@@ -20,6 +20,9 @@
         <th class="{{ $heading }}">{{ __('sponsors.column.file') }}</th>
         <th class="{{ $heading }}">{{ __('sponsors.column.monthly_amount') }}</th>
         <th class="{{ $heading }}">{{ __('sponsors.column.period') }}</th>
+        @if ($editable)
+          <th class="{{ $heading }}">{{ __('dashboard.actions') }}</th>
+        @endif
       </tr>
     </thead>
     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
@@ -54,6 +57,18 @@
               <span class="font-medium text-success-600">{{ __('sponsors.ongoing') }}</span>
             @endif
           </td>
+          @if ($editable)
+            <td class="{{ $cell }}">
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <a href="{{ route('dashboard.sponsors.sponsorships.edit', [$sponsorship->sponsor, $sponsorship]) }}" class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-theme-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">{{ __('dashboard.edit') }}</a>
+                <form method="POST" action="{{ route('dashboard.sponsors.sponsorships.destroy', [$sponsorship->sponsor, $sponsorship]) }}" onsubmit="return confirm('{{ __('dashboard.confirm_delete') }}')">
+                  @csrf
+                  @method('DELETE')
+                  <button type="submit" class="inline-flex items-center rounded-lg border border-error-200 bg-error-50 px-3 py-2 text-theme-xs font-medium text-error-600">{{ __('dashboard.delete') }}</button>
+                </form>
+              </div>
+            </td>
+          @endif
         </tr>
       @endforeach
     </tbody>

@@ -45,6 +45,10 @@ class DashboardNavigation
             'inbox' => 'dashboard.inbox.index',
             'donations' => 'dashboard.donations.index',
         ],
+        'registry' => [
+            'beneficiaries' => 'dashboard.beneficiaries.index',
+            'beneficiary_projects' => 'dashboard.beneficiary-projects.index',
+        ],
         'settings' => [
             'site_settings' => 'dashboard.settings.edit',
             'users' => 'dashboard.users.index',
@@ -124,6 +128,10 @@ class DashboardNavigation
                 }
 
                 if ($module === 'finance_reports' && ! $user->canViewFinanceReports()) {
+                    continue;
+                }
+
+                if ($module === 'beneficiaries' && ! $user->canManageBeneficiaries()) {
                     continue;
                 }
 

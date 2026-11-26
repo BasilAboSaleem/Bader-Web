@@ -139,6 +139,20 @@ class PublicGivingPagesTest extends TestCase
             ->assertDontSee('value="'.$draft->id.'"', false);
     }
 
+    public function test_donate_page_shows_the_usdt_tron_address(): void
+    {
+        $this->get(route('donate'))
+            ->assertOk()
+            ->assertSee('TMK2Ebwpw8Bdx4Ume8pNsWqi4GkKxDTZ5M', false)
+            ->assertSee('images/usdt-trc20.png', false)
+            ->assertSee(__('donate_page.step_payment'))
+            ->assertSee(__('donate_page.stripe_title'))
+            ->assertSee(__('donate_page.method_usdt_hint'))
+            ->assertSee(__('donate_page.usdt_title'))
+            ->assertSee(__('donate_page.usdt_network'))
+            ->assertSee(__('donate_page.usdt_warning'));
+    }
+
     public function test_donate_page_does_not_ask_for_donor_or_gift_details(): void
     {
         config(['bader.gift_enabled' => true]);

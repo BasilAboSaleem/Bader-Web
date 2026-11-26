@@ -44,6 +44,9 @@ class User extends Authenticatable
     /** Roles that manage sponsors, sponsorship amounts and the money paid out to orphans. */
     const FINANCE_ROLES = [self::ROLE_SUPER_ADMIN, self::ROLE_ADMIN];
 
+    /** Internal beneficiary registry: the general manager and the supervisor only. */
+    const BENEFICIARY_ROLES = [self::ROLE_SUPER_ADMIN, self::ROLE_ADMIN];
+
     /** Roles that may open the monthly finance reports (including read-only board access). */
     const FINANCE_REPORT_ROLES = [self::ROLE_SUPER_ADMIN, self::ROLE_ADMIN, self::ROLE_BOARD_MEMBER];
 
@@ -149,6 +152,11 @@ class User extends Authenticatable
     public function canManageFinance(): bool
     {
         return in_array($this->role, self::FINANCE_ROLES, true);
+    }
+
+    public function canManageBeneficiaries(): bool
+    {
+        return in_array($this->role, self::BENEFICIARY_ROLES, true);
     }
 
     /** Open orphan case files with full details (board members: view only). */

@@ -34,10 +34,10 @@ class SponsorshipFinanceReport
     }
 
     /**
-     * Disbursements for one case rolled up by calendar month (amount + notes only).
+     * Disbursements for one case rolled up by calendar month (amount, payment date and notes).
      *
      * @param  Collection<int, SponsorshipDisbursement>  $disbursements
-     * @return Collection<int, array{period: string, amount: float, currency: string, notes: string}>
+     * @return Collection<int, array{period: string, amount: float, currency: string, paid_on: string, notes: string}>
      */
     public static function caseMonthRows(Collection $disbursements): Collection
     {
@@ -51,6 +51,7 @@ class SponsorshipFinanceReport
                     'period' => $first->periodLabel(),
                     'amount' => round((float) $rows->sum(fn (SponsorshipDisbursement $row): float => (float) $row->amount), 2),
                     'currency' => $first->currency,
+                    'paid_on' => $rows->map(fn (SponsorshipDisbursement $row): ?string => $row->paid_on?->format('Y-m-d'))->filter()->unique()->implode(' · ') ?: '—',
                     'notes' => $rows->pluck('notes')->filter()->unique()->implode(' · ') ?: '—',
                 ];
             })

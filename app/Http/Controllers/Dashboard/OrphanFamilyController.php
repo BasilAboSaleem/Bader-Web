@@ -27,7 +27,35 @@ class OrphanFamilyController extends Controller
 {
     public function index(Request $request): View
     {
+        $search = trim((string) $request->query('q'));
+        $type = in_array($request->query('type'), OrphanFamily::TYPES, true) ? $request->query('type') : '';
+        $areaKeys = OrphanFamilyInput::residenceAreaKeys();
+        $area = in_array($request->query('area'), $areaKeys, true) ? $request->query('area') : '';
+        $members = is_numeric($request->query('members')) ? (int) $request->query('members') : null;
+        if ($members !== null && ($members < 1 || $members > OrphanFamily::MAX_ORPHANS)) {
+            $members = null;
+        }
+
+        $constrain = function (Builder $query) use ($search, $type, $area, $members): void {
+            $query
+                ->when($type !== '', fn (Builder $query) => $query->where('type', $type))
+                ->when($area !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($area): void {
+                    $query->where('mother_residence_area', $area)
+                        ->orWhere('guardian_residence_area', $area)
+                        ->orWhereHas('orphans', fn (Builder $orphans) => $orphans->where('residence_area', $area));
+                }))
+                ->when($members !== null, fn (Builder $query) => $query->has('orphans', '=', $members))
+                ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
+                    $query->where('code', 'like', "%{$search}%")
+                        ->orWhere('father_full_name', 'like', "%{$search}%")
+                        ->orWhere('mother_full_name', 'like', "%{$search}%")
+                        ->orWhere('mother_national_id', $search)
+                        ->orWhereHas('orphans', fn (Builder $orphans) => $orphans->where('full_name', 'like', "%{$search}%")->orWhere('national_id', $search));
+                }));
+        };
+
         $statusCounts = OrphanFamily::query()
+            ->tap($constrain)
             ->selectRaw('review_status, count(*) as total')
             ->groupBy('review_status')
             ->pluck('total', 'review_status');
@@ -37,23 +65,16 @@ class OrphanFamilyController extends Controller
             ($statusCounts[OrphanFamily::REVIEW_PENDING] ?? 0) > 0 => OrphanFamily::REVIEW_PENDING,
             default => OrphanFamily::REVIEW_APPROVED,
         };
-        $search = trim((string) $request->query('q'));
 
         $families = OrphanFamily::query()
             ->where('review_status', $currentStatus)
-            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
-                $query->where('code', 'like', "%{$search}%")
-                    ->orWhere('father_full_name', 'like', "%{$search}%")
-                    ->orWhere('mother_full_name', 'like', "%{$search}%")
-                    ->orWhere('mother_national_id', $search)
-                    ->orWhereHas('orphans', fn (Builder $orphans) => $orphans->where('full_name', 'like', "%{$search}%")->orWhere('national_id', $search));
-            }))
+            ->tap($constrain)
             ->withCount(['orphans', 'orphans as sponsored_orphans_count' => fn (Builder $orphans) => $orphans->where('sponsorship_status', OrphanFamily::SPONSORSHIP_SPONSORED)])
             ->latest()
             ->paginate(20)
             ->withQueryString();
 
-        return view('dashboard.orphans.index', compact('families', 'currentStatus', 'statusCounts', 'search'));
+        return view('dashboard.orphans.index', compact('families', 'currentStatus', 'statusCounts', 'search', 'type', 'area', 'members'));
     }
 
     public function create(): View
@@ -140,6 +161,7 @@ class OrphanFamilyController extends Controller
             'sponsorName' => SponsorshipFinanceReport::primarySponsorName($orphanFamily),
             'approvedAmounts' => SponsorshipFinanceReport::approvedAmounts($orphanFamily),
             'monthRows' => SponsorshipFinanceReport::caseMonthRows($disbursements),
+            'disbursements' => $disbursements,
             'financeTotals' => $disbursements->groupBy('currency')->map->sum(fn ($row): float => (float) $row->amount),
             'sponsors' => $request->user()->canManageFinance()
                 ? Sponsor::query()->orderBy('name')->get(['id', 'code', 'name', 'preferred_currency'])
@@ -159,7 +181,13 @@ class OrphanFamilyController extends Controller
 
     public function update(Request $request, OrphanFamily $orphanFamily): RedirectResponse
     {
-        $validated = $request->validate(OrphanFamilyInput::rules(documentsRequired: false), [], OrphanFamilyInput::attributes());
+        $orphanFamily->loadMissing('orphans');
+        $keptIds = array_values(array_filter([
+            $orphanFamily->mother_national_id,
+            $orphanFamily->guardian_national_id,
+            ...$orphanFamily->orphans->pluck('national_id')->all(),
+        ]));
+        $validated = $request->validate(OrphanFamilyInput::rules(documentsRequired: false, keptIds: $keptIds), [], OrphanFamilyInput::attributes());
         $this->guardSponsorshipHistory($orphanFamily, $validated);
 
         DB::transaction(function () use ($request, $validated, $orphanFamily): void {
@@ -172,20 +200,34 @@ class OrphanFamilyController extends Controller
             ->with('status', __('dashboard.saved_successfully'));
     }
 
-    public function destroy(OrphanFamily $orphanFamily): RedirectResponse
+    public function destroy(Request $request, OrphanFamily $orphanFamily): RedirectResponse
     {
-        if ($orphanFamily->sponsorships()->exists()) {
+        if ($orphanFamily->sponsorships()->exists() && ! $request->user()?->canManageFinance()) {
             return redirect()->route('dashboard.orphans.show', $orphanFamily)
                 ->withErrors(['sponsorship' => __('sponsors.family_has_history')]);
         }
 
         $status = $orphanFamily->review_status;
 
-        OrphanFamilyInput::deleteDocuments($orphanFamily);
-        $orphanFamily->delete();
+        DB::transaction(function () use ($orphanFamily): void {
+            SponsorshipManager::forget($orphanFamily);
+            OrphanFamilyInput::deleteDocuments($orphanFamily);
+            $orphanFamily->delete();
+        });
 
         return redirect()->route('dashboard.orphans.index', ['status' => $status])
             ->with('status', __('dashboard.deleted_successfully'));
+    }
+
+    /**
+     * Drop the sponsorship record and return the case to the state it had before any sponsor was assigned.
+     */
+    public function clearSponsorship(OrphanFamily $orphanFamily): RedirectResponse
+    {
+        SponsorshipManager::forget($orphanFamily);
+
+        return redirect()->route('dashboard.orphans.show', $orphanFamily)
+            ->with('status', __('orphans.sponsorship_cleared'));
     }
 
     public function review(Request $request, OrphanFamily $orphanFamily): RedirectResponse
@@ -211,8 +253,8 @@ class OrphanFamilyController extends Controller
     }
 
     /**
-     * A widow's family has one sponsor paying an amount for the mother and for each child; an orphan file is
-     * sponsored child by child. The sponsor is always picked from the registered sponsors.
+     * A widow's family has one total for the case. An orphan file can be sponsored child by child,
+     * or with one set of terms copied onto every child in the file.
      */
     public function updateSponsorship(Request $request, OrphanFamily $orphanFamily): RedirectResponse
     {
@@ -233,12 +275,38 @@ class OrphanFamilyController extends Controller
             ]);
 
             SponsorshipManager::applyToWidowFamily($orphanFamily, $validated, $request->user());
+        } elseif ($request->input('sponsorship_scope', 'each') === 'file') {
+            $validated = $request->validate([
+                'sponsorship_scope' => ['required', Rule::in(['file'])],
+                ...$this->sponsorRules(''),
+                'monthly_amount' => ['required_if:sponsorship_status,'.OrphanFamily::SPONSORSHIP_SPONSORED, 'nullable', 'numeric', 'min:1', 'max:100000'],
+            ], [], [
+                'sponsorship_scope' => __('orphans.sponsorship_scope'),
+                ...$this->sponsorAttributeNames(''),
+                'monthly_amount' => __('sponsors.field.monthly_amount'),
+            ]);
+
+            if ($orphanFamily->orphans->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'monthly_amount' => __('orphans.file_sponsorship_needs_children'),
+                ]);
+            }
+
+            $rows = [];
+
+            foreach ($orphanFamily->orphans as $orphan) {
+                $rows[$orphan->id] = $validated;
+            }
+
+            SponsorshipManager::applyToOrphans($orphanFamily, $rows, $request->user());
         } else {
             $validated = $request->validate([
+                'sponsorship_scope' => ['nullable', Rule::in(['each', 'file'])],
                 'orphans' => ['required', 'array'],
                 ...$this->sponsorRules('orphans.*.'),
                 'orphans.*.monthly_amount' => ['required_if:orphans.*.sponsorship_status,'.OrphanFamily::SPONSORSHIP_SPONSORED, 'nullable', 'numeric', 'min:1', 'max:100000'],
             ], [], [
+                'sponsorship_scope' => __('orphans.sponsorship_scope'),
                 ...$this->sponsorAttributeNames('orphans.*.'),
                 'orphans.*.monthly_amount' => __('sponsors.field.monthly_amount'),
             ]);

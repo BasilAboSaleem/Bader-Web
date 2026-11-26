@@ -117,9 +117,9 @@ final class OrphanImport
         $headers = array_values(self::COLUMNS);
 
         return SimpleSpreadsheet::xlsxBytes($headers, [
-            self::exampleOrphanRow('F1', 'أحمد محمد سالم أبو عيد', '2015-06-01', '412345678'),
-            self::exampleOrphanRow('F1', 'سلمى محمد سالم أبو عيد', '2017-03-20', '423456789'),
-            self::exampleWidowRow('F2', 'يوسف محمد سالم النجار', '2016-04-12', '434567890'),
+            self::exampleOrphanRow('F1', 'أحمد محمد سالم أبو عيد', '2015-06-01', '400000006'),
+            self::exampleOrphanRow('F1', 'سلمى محمد سالم أبو عيد', '2017-03-20', '400000014'),
+            self::exampleWidowRow('F2', 'يوسف محمد سالم النجار', '2016-04-12', '400000022'),
         ]);
     }
 
@@ -529,13 +529,9 @@ final class OrphanImport
 
     private static function nationalId(string $value, int $line, string $column): string
     {
-        $digits = preg_replace('/\D+/', '', $value) ?? '';
+        $canonical = PalestinianNationalId::canonical($value);
 
-        if (strlen($digits) === 8) {
-            $digits = '0'.$digits;
-        }
-
-        if (! preg_match('/^\d{9}$/', $digits)) {
+        if ($canonical === null) {
             throw ValidationException::withMessages([
                 'file' => __('orphans.import.row_error', [
                     'line' => $line,
@@ -544,7 +540,7 @@ final class OrphanImport
             ]);
         }
 
-        return $digits;
+        return $canonical;
     }
 
     /**
@@ -582,7 +578,7 @@ final class OrphanImport
         $row['father_death_date'] = '2023-11-01';
         $row['father_death_cause'] = 'استشهد في قصف';
         $row['mother_full_name'] = 'فاطمة أحمد حسن النجار';
-        $row['mother_national_id'] = '401234567';
+        $row['mother_national_id'] = '400000030';
         $row['mother_birth_date'] = '1990-04-12';
         $row['mother_residence_area'] = __('orphans.area.nuseirat_camp');
         $row['mother_neighborhood'] = 'بلوك 5';

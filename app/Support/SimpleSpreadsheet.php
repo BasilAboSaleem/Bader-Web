@@ -15,7 +15,7 @@ final class SimpleSpreadsheet
      * @param  list<string>  $headers
      * @param  list<list<string>>  $rows
      */
-    public static function xlsxBytes(array $headers, array $rows): string
+    public static function xlsxBytes(array $headers, array $rows, string $sheetName = 'orphans'): string
     {
         $sheetRows = array_merge([$headers], $rows);
         $sheetXml = self::sheetXml($sheetRows);
@@ -47,12 +47,10 @@ XML);
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
 </Relationships>
 XML);
-        $zip->addFromString('xl/workbook.xml', <<<'XML'
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="orphans" sheetId="1" r:id="rId1"/></sheets>
-</workbook>
-XML);
+        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            .'<sheets><sheet name="'.self::sheetName($sheetName).'" sheetId="1" r:id="rId1"/></sheets>'
+            .'</workbook>');
         $zip->addFromString('xl/_rels/workbook.xml.rels', <<<'XML'
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -168,6 +166,14 @@ XML);
         }
 
         return $rows;
+    }
+
+    private static function sheetName(string $name): string
+    {
+        $name = trim(str_replace(['\\', '/', '?', '*', ':', '[', ']'], '', $name));
+        $name = $name === '' ? 'Sheet' : mb_substr($name, 0, 31);
+
+        return htmlspecialchars($name, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 
     /**

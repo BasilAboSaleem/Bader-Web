@@ -195,7 +195,7 @@ class OrphanRegistrationTest extends TestCase
         return [
             'type' => OrphanFamily::TYPE_WIDOW_FAMILY,
             'mother_full_name' => 'فاطمة أحمد حسن النجار',
-            'mother_national_id' => '401234567',
+            'mother_national_id' => '400000063',
             'mother_birth_date' => '1990-04-12',
             'mother_residence_area' => 'nuseirat_camp',
             'mother_neighborhood' => 'بلوك 5',

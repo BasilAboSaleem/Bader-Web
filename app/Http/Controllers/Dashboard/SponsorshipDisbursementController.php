@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Models\OrphanFamily;
 use App\Models\Sponsorship;
 use App\Models\SponsorshipDisbursement;
+use App\Support\PrepaidDisbursement;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -70,12 +73,13 @@ class SponsorshipDisbursementController extends Controller
         $validated = $request->validate([
             'period_year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'period_month' => ['required', 'integer', 'min:1', 'max:12'],
-            'paid_on' => ['required', 'date'],
+            'paid_on' => ['nullable', 'date'],
             'rows' => ['nullable', 'array'],
             'rows.*.sponsorship_id' => ['nullable', 'integer', Rule::exists('sponsorships', 'id')],
             'rows.*.amount' => ['nullable', 'numeric', 'min:0.01', 'max:100000'],
             'rows.*.currency' => ['nullable', Rule::in(config('bader.sponsorship_currencies'))],
             'rows.*.usd_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'rows.*.paid_on' => ['nullable', 'date'],
             'rows.*.notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -90,6 +94,10 @@ class SponsorshipDisbursementController extends Controller
         foreach ($rows as $index => $row) {
             if (! filled($row['amount'] ?? null) || ! filled($row['currency'] ?? null)) {
                 throw ValidationException::withMessages(["rows.{$index}.amount" => __('sponsors.disbursements.invalid_rows')]);
+            }
+
+            if (! filled($row['paid_on'] ?? null) && ! filled($validated['paid_on'] ?? null)) {
+                throw ValidationException::withMessages(["rows.{$index}.paid_on" => __('sponsors.disbursements.paid_on_required')]);
             }
         }
 
@@ -114,7 +122,7 @@ class SponsorshipDisbursementController extends Controller
                         'amount' => $row['amount'],
                         'currency' => $row['currency'],
                         'usd_rate' => $row['usd_rate'] ?? null,
-                        'paid_on' => $validated['paid_on'],
+                        'paid_on' => $row['paid_on'] ?? $validated['paid_on'],
                         'notes' => $row['notes'] ?? null,
                         'created_by' => $request->user()->id,
                     ]
@@ -126,6 +134,56 @@ class SponsorshipDisbursementController extends Controller
             'year' => $validated['period_year'],
             'month' => $validated['period_month'],
         ])->with('status', __('sponsors.disbursements.saved'));
+    }
+
+    public function storePrepaid(Request $request, OrphanFamily $orphanFamily): RedirectResponse
+    {
+        $validated = $request->validate([
+            'covers_from' => ['required', 'date'],
+            'covers_until' => ['required', 'date', 'after_or_equal:covers_from'],
+            'paid_on' => ['required', 'date'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ], [], [
+            'covers_from' => __('sponsors.disbursements.prepaid_from'),
+            'covers_until' => __('sponsors.disbursements.prepaid_until'),
+            'paid_on' => __('sponsors.disbursements.paid_on'),
+            'notes' => __('sponsors.disbursements.notes'),
+        ]);
+
+        $result = PrepaidDisbursement::record(
+            $orphanFamily,
+            CarbonImmutable::parse($validated['covers_from']),
+            CarbonImmutable::parse($validated['covers_until']),
+            CarbonImmutable::parse($validated['paid_on']),
+            $validated['notes'] ?? null,
+            $request->user(),
+        );
+
+        $message = match (true) {
+            $result['created'] === 0 => __('sponsors.disbursements.prepaid_already'),
+            $result['skipped'] > 0 => __('sponsors.disbursements.prepaid_saved_partial', [
+                'created' => $result['created'],
+                'skipped' => $result['skipped'],
+            ]),
+            default => __('sponsors.disbursements.prepaid_saved', ['months' => $result['months']]),
+        };
+
+        return redirect()
+            ->route('dashboard.orphans.show', $orphanFamily)
+            ->with('status', $message);
+    }
+
+    public function update(Request $request, SponsorshipDisbursement $disbursement): RedirectResponse
+    {
+        $validated = $request->validate([
+            'paid_on' => ['required', 'date'],
+        ], [], [
+            'paid_on' => __('sponsors.disbursements.paid_on'),
+        ]);
+
+        $disbursement->update(['paid_on' => $validated['paid_on']]);
+
+        return back()->with('status', __('sponsors.disbursements.paid_on_saved'));
     }
 
     public function destroy(SponsorshipDisbursement $disbursement): RedirectResponse

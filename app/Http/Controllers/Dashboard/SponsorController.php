@@ -55,7 +55,7 @@ class SponsorController extends Controller
 
     public function show(Sponsor $sponsor): View
     {
-        $sponsor->load(['user', 'sponsorships' => fn ($query) => $query->with(['family', 'orphan'])->orderByRaw('ended_at is not null')->latest('started_at')]);
+        $sponsor->load(['user', 'sponsorships' => fn ($query) => $query->with(['family', 'orphan', 'sponsor'])->orderByRaw('ended_at is not null')->latest('started_at')]);
 
         return view('dashboard.sponsors.show', compact('sponsor'));
     }

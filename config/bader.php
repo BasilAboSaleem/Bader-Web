@@ -51,6 +51,11 @@ return [
     'gift_enabled' => false,
 
     /*
+    | Public USDT donation address on TRON (TRC-20). Receiving address only.
+    */
+    'usdt_trc20_address' => 'TMK2Ebwpw8Bdx4Ume8pNsWqi4GkKxDTZ5M',
+
+    /*
     | Gift card designs available when donating on behalf of someone.
     */
     'gift_designs' => [

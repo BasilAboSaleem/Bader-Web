@@ -106,8 +106,8 @@
 
     <div class="relative border-t border-white/10">
         <div class="container-bader flex flex-col gap-5 py-6 text-xs text-sand-100/55 md:flex-row md:items-center md:justify-between">
-            <div class="flex flex-wrap items-center gap-2" aria-label="{{ __('footer.payment_methods') }}">
-                <span class="me-1 font-semibold text-sand-100/70">{{ __('footer.payment_methods') }}</span>
+            <div class="flex flex-wrap items-center gap-2" aria-label="{{ request()->routeIs('donate') ? __('footer.giving_methods') : __('footer.payment_methods') }}">
+                <span class="me-1 font-semibold text-sand-100/70">{{ request()->routeIs('donate') ? __('footer.giving_methods') : __('footer.payment_methods') }}</span>
                 <span class="payment-badge" title="Visa"><span class="font-black italic tracking-tight text-[#1a1f71]">VISA</span></span>
                 <span class="payment-badge" title="Mastercard">
                     <span class="relative flex">
@@ -117,7 +117,7 @@
                 </span>
                 <span class="payment-badge" title="Apple Pay"><span class="text-[10px] font-bold text-ink-900">Apple Pay</span></span>
                 <span class="payment-badge gap-1" title="{{ __('donation.method.bank_transfer') }}"><x-bader.icon name="bank" class="h-3.5 w-3.5 text-ink-700" /></span>
-                <span class="ms-2 inline-flex items-center gap-1 text-sand-100/60"><x-bader.icon name="lock" class="h-3.5 w-3.5" /> {{ __('footer.secure_payments') }}</span>
+                <span class="ms-2 inline-flex items-center gap-1 text-sand-100/60"><x-bader.icon name="lock" class="h-3.5 w-3.5" /> {{ request()->routeIs('donate') ? __('footer.secure_giving') : __('footer.secure_payments') }}</span>
             </div>
             <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <p>{{ __('footer.copyright', ['year' => date('Y')]) }}</p>

@@ -6,6 +6,7 @@ use App\Models\Orphan;
 use App\Models\OrphanFamily;
 use App\Models\SponsorRequest;
 use App\Models\Sponsorship;
+use App\Models\SponsorshipDisbursement;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -228,6 +229,29 @@ class SponsorshipManager
         if ($current) {
             self::close($current, $endsAt->lessThan($current->started_at) ? CarbonImmutable::parse($current->started_at) : $endsAt, $by);
         }
+    }
+
+    /**
+     * Remove every sponsorship for this file, including payments and sponsor requests, and return the file
+     * and its children to unsponsored. The sponsor account and the case file stay.
+     */
+    public static function forget(OrphanFamily $family): void
+    {
+        DB::transaction(function () use ($family): void {
+            $ids = $family->sponsorships()->pluck('id');
+
+            if ($ids->isNotEmpty()) {
+                SponsorshipDisbursement::query()->whereIn('sponsorship_id', $ids)->delete();
+                SponsorRequest::query()->whereIn('sponsorship_id', $ids)->delete();
+                Sponsorship::query()->whereKey($ids)->delete();
+            }
+
+            $family->orphans()->update(['sponsorship_status' => OrphanFamily::SPONSORSHIP_AVAILABLE]);
+            $family->update([
+                'sponsorship_status' => OrphanFamily::SPONSORSHIP_AVAILABLE,
+                'sponsorship_amount' => null,
+            ]);
+        });
     }
 
     private static function activeFor(OrphanFamily $family, ?Orphan $orphan, ?string $beneficiaryType = null): ?Sponsorship

@@ -46,6 +46,7 @@ class SponsorshipReportController extends Controller
             'sponsorName' => SponsorshipFinanceReport::primarySponsorName($orphanFamily),
             'approvedAmounts' => SponsorshipFinanceReport::approvedAmounts($orphanFamily),
             'monthRows' => SponsorshipFinanceReport::caseMonthRows($disbursements),
+            'disbursements' => $disbursements,
             'totals' => $this->totalsByCurrency($disbursements),
         ]);
     }

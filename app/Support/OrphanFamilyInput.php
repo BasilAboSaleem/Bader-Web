@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\Orphan;
 use App\Models\OrphanFamily;
+use App\Rules\PalestinianNationalId;
+use App\Support\PalestinianNationalId as PalestinianId;
 use GdImage;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -55,10 +57,12 @@ final class OrphanFamilyInput
     private const ORPHAN_FIELDS = ['full_name', 'birth_date', 'birth_place', 'national_id', 'residence_area', 'education_stage', 'health_status', 'health_notes'];
 
     /**
+     * @param  list<string|null>  $keptIds
      * @return array<string, list<mixed>>
      */
-    public static function rules(bool $documentsRequired): array
+    public static function rules(bool $documentsRequired, array $keptIds = []): array
     {
+        $nationalId = new PalestinianNationalId($keptIds);
         $orphanOnly = 'exclude_unless:type,'.OrphanFamily::TYPE_ORPHAN;
         $widowOnly = 'exclude_unless:type,'.OrphanFamily::TYPE_WIDOW_FAMILY;
         $motherOnly = 'exclude_if:type,'.OrphanFamily::TYPE_ORPHAN;
@@ -75,7 +79,7 @@ final class OrphanFamilyInput
             'father_death_date' => ['required', 'date', 'before_or_equal:today'],
             'father_death_cause' => ['required', 'string', 'max:255'],
             'mother_full_name' => [$motherOnly, 'required', 'string', 'max:255'],
-            'mother_national_id' => [$widowOnly, 'required', 'digits:9'],
+            'mother_national_id' => [$widowOnly, 'required', $nationalId],
             'mother_birth_date' => [$widowOnly, 'required', 'date', 'before:today'],
             'mother_passport_number' => [$widowOnly, 'nullable', 'string', 'max:30'],
             'mother_residence_area' => [$widowOnly, 'required', Rule::in(self::residenceAreaKeys())],
@@ -88,7 +92,7 @@ final class OrphanFamilyInput
             'mother_death_date' => [$soleSurvivorOnly, 'required', 'date', 'before_or_equal:today'],
             'mother_death_cause' => [$soleSurvivorOnly, 'required', 'string', 'max:255'],
             'guardian_full_name' => [$soleSurvivorOnly, 'required', 'string', 'max:255'],
-            'guardian_national_id' => [$soleSurvivorOnly, 'required', 'digits:9'],
+            'guardian_national_id' => [$soleSurvivorOnly, 'required', $nationalId],
             'guardian_birth_date' => [$soleSurvivorOnly, 'required', 'date', 'before:today'],
             'guardian_passport_number' => [$soleSurvivorOnly, 'nullable', 'string', 'max:30'],
             'guardian_relation' => [$soleSurvivorOnly, 'required', 'string', 'max:100'],
@@ -109,7 +113,7 @@ final class OrphanFamilyInput
             'orphans.*.full_name' => ['required', 'string', 'max:255'],
             'orphans.*.birth_date' => ['required', 'date', 'before_or_equal:today'],
             'orphans.*.birth_place' => ['required_if:type,'.OrphanFamily::TYPE_SOLE_SURVIVOR, 'nullable', 'string', 'max:255'],
-            'orphans.*.national_id' => ['required', 'digits:9'],
+            'orphans.*.national_id' => ['required', $nationalId],
             'orphans.*.residence_area' => ['required_if:type,'.OrphanFamily::TYPE_SOLE_SURVIVOR, 'nullable', Rule::in(self::residenceAreaKeys())],
             'orphans.*.education_stage' => ['required', Rule::in(Orphan::EDUCATION_STAGES)],
             'orphans.*.health_status' => ['required', Rule::in(Orphan::HEALTH_STATUSES)],
@@ -128,11 +132,17 @@ final class OrphanFamilyInput
      */
     public static function publicUpdateRules(OrphanFamily $family): array
     {
-        $rules = self::rules(documentsRequired: true);
+        $family->loadMissing('orphans');
+        $keptIds = array_values(array_filter([
+            $family->mother_national_id,
+            $family->guardian_national_id,
+            ...$family->orphans->pluck('national_id')->all(),
+        ]));
+        $rules = self::rules(documentsRequired: true, keptIds: $keptIds);
         $rules['type'] = ['required', Rule::in([$family->type])];
 
         if ($family->type === OrphanFamily::TYPE_WIDOW_FAMILY && filled($family->mother_national_id)) {
-            $rules['mother_national_id'] = ['required', 'digits:9', Rule::in([$family->mother_national_id])];
+            $rules['mother_national_id'] = ['required', new PalestinianNationalId($keptIds), Rule::in([$family->mother_national_id])];
         }
 
         return $rules;
@@ -169,10 +179,18 @@ final class OrphanFamilyInput
      */
     public static function familyAttributes(array $validated): array
     {
-        return [
+        $attributes = [
             ...array_fill_keys([...self::CONTACT_FIELDS, ...self::GUARDIAN_FIELDS, ...self::MOTHER_FIELDS], null),
             ...Arr::except($validated, ['orphans', 'documents']),
         ];
+
+        foreach (['mother_national_id', 'guardian_national_id'] as $field) {
+            if (is_string($attributes[$field] ?? null) && $attributes[$field] !== '') {
+                $attributes[$field] = PalestinianId::canonical($attributes[$field]) ?? $attributes[$field];
+            }
+        }
+
+        return $attributes;
     }
 
     /**
@@ -187,6 +205,10 @@ final class OrphanFamilyInput
         foreach ($rows as $row) {
             $attributes = Arr::only($row, self::ORPHAN_FIELDS) + ['health_notes' => null];
             $orphan = isset($row['id']) ? Orphan::where('orphan_family_id', $family->id)->find($row['id']) : null;
+
+            if (is_string($attributes['national_id'] ?? null) && $attributes['national_id'] !== '') {
+                $attributes['national_id'] = PalestinianId::canonical($attributes['national_id']) ?? $attributes['national_id'];
+            }
 
             if ($orphan) {
                 $orphan->update($attributes);

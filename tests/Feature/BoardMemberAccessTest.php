@@ -62,6 +62,7 @@ class BoardMemberAccessTest extends TestCase
         $this->actingAs($board)->get(route('dashboard.disbursements.index'))->assertForbidden();
         $this->actingAs($board)->get(route('dashboard.programs.index'))->assertForbidden();
         $this->actingAs($board)->get(route('dashboard.settings.edit'))->assertForbidden();
+        $this->actingAs($board)->get(route('dashboard.beneficiaries.index'))->assertForbidden();
     }
 
     public function test_board_member_can_view_sponsors_but_cannot_change_them(): void

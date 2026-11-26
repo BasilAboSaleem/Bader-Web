@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Orphan;
 use App\Models\OrphanFamily;
 use App\Models\Sponsor;
+use App\Models\SponsorRequest;
 use App\Models\Sponsorship;
+use App\Models\SponsorshipDisbursement;
 use App\Models\User;
 use App\Support\OrphanFamilyInput;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,7 +38,7 @@ class DashboardOrphansTest extends TestCase
         $family = OrphanFamily::factory()->create();
         Orphan::factory()->for($family, 'family')->create([
             'full_name' => 'يوسف محمد سالم أبو عيد',
-            'national_id' => '412345678',
+            'national_id' => '400000089',
             'birth_date' => now()->subYears(9)->toDateString(),
         ]);
 
@@ -52,7 +54,7 @@ class DashboardOrphansTest extends TestCase
         $this->actingAs($admin)->get(route('dashboard.orphans.show', $family))
             ->assertOk()
             ->assertSee('يوسف محمد سالم أبو عيد')
-            ->assertSee('412345678')
+            ->assertSee('400000089')
             ->assertSee(route('dashboard.orphans.document', [$family, 'martyr_certificate']), false);
 
         $this->actingAs($admin)->patch(route('dashboard.orphans.review', $family), ['review_status' => OrphanFamily::REVIEW_APPROVED])
@@ -67,7 +69,7 @@ class DashboardOrphansTest extends TestCase
             ->assertSee('يوسف')
             ->assertSee(__('sponsorship.age_years', ['age' => 9]))
             ->assertDontSee('يوسف محمد')
-            ->assertDontSee('412345678')
+            ->assertDontSee('400000089')
             ->assertDontSee($family->father_full_name);
 
         $this->actingAs($admin)->patch(route('dashboard.orphans.review', $family), [
@@ -109,7 +111,7 @@ class DashboardOrphansTest extends TestCase
             'orphans' => [[
                 'full_name' => 'أحمد محمد سالم أبو عيد',
                 'birth_date' => '2015-06-01',
-                'national_id' => '412345678',
+                'national_id' => '400000089',
                 'education_stage' => 'primary',
                 'health_status' => 'healthy',
                 'photo' => UploadedFile::fake()->image('ahmad.jpg', 2000, 1500),
@@ -150,7 +152,7 @@ class DashboardOrphansTest extends TestCase
                 'id' => $orphan->id,
                 'full_name' => 'أحمد محمد سالم أبو عيد',
                 'birth_date' => '2015-06-01',
-                'national_id' => '412345678',
+                'national_id' => '400000089',
                 'education_stage' => 'primary',
                 'health_status' => 'healthy',
             ]],
@@ -198,7 +200,7 @@ class DashboardOrphansTest extends TestCase
             'father_death_date' => '2024-02-10',
             'father_death_cause' => 'استشهد في قصف',
             'orphans' => [
-                ['full_name' => 'أحمد محمد سالم أبو عيد', 'birth_date' => '2015-06-01', 'national_id' => '412345678', 'education_stage' => 'primary', 'health_status' => 'healthy'],
+                ['full_name' => 'أحمد محمد سالم أبو عيد', 'birth_date' => '2015-06-01', 'national_id' => '400000089', 'education_stage' => 'primary', 'health_status' => 'healthy'],
                 ['full_name' => 'سلمى محمد سالم أبو عيد', 'birth_date' => '2017-03-20', 'national_id' => '423456789', 'education_stage' => 'primary', 'health_status' => 'healthy'],
             ],
         ])->assertSessionHasNoErrors();
@@ -220,7 +222,7 @@ class DashboardOrphansTest extends TestCase
             'father_death_date' => '2024-02-10',
             'father_death_cause' => 'استشهد في قصف',
             'orphans' => [
-                ['id' => $ahmad->id, 'full_name' => 'أحمد محمد سالم أبو عيد', 'birth_date' => '2015-06-01', 'national_id' => '412345678', 'education_stage' => 'preparatory', 'health_status' => 'healthy'],
+                ['id' => $ahmad->id, 'full_name' => 'أحمد محمد سالم أبو عيد', 'birth_date' => '2015-06-01', 'national_id' => '400000089', 'education_stage' => 'preparatory', 'health_status' => 'healthy'],
                 ['full_name' => 'عمر محمد سالم أبو عيد', 'birth_date' => '2019-01-05', 'national_id' => '434567890', 'education_stage' => 'under_school_age', 'health_status' => 'healthy'],
             ],
             'documents' => ['mother_id' => UploadedFile::fake()->image('mother-id.jpg')],
@@ -599,6 +601,73 @@ class DashboardOrphansTest extends TestCase
         $this->assertSame(OrphanFamily::STATUS_PARTIALLY_SPONSORED, $family->refresh()->currentStatus());
     }
 
+    public function test_a_file_sponsorship_copies_the_same_terms_onto_every_child(): void
+    {
+        $admin = User::factory()->create();
+        $sponsor = Sponsor::factory()->create();
+        $family = OrphanFamily::factory()->approved()->create();
+        [$ahmad, $salma] = Orphan::factory()->for($family, 'family')->count(2)->create()->all();
+        $other = Orphan::factory()->create();
+        $terms = [
+            'sponsorship_scope' => 'file',
+            'sponsorship_status' => OrphanFamily::SPONSORSHIP_SPONSORED,
+            'sponsor_id' => $sponsor->id,
+            'monthly_amount' => 50,
+            'currency' => 'SAR',
+            'started_at' => '2026-10-01',
+            'renewal_type' => Sponsorship::RENEWAL_PREPAID,
+            'planned_ended_at' => '2026-12-31',
+        ];
+
+        $this->actingAs($admin)->get(route('dashboard.orphans.show', $family))
+            ->assertOk()
+            ->assertSee(__('orphans.sponsorship_scope_each'))
+            ->assertSee(__('orphans.sponsorship_scope_file'))
+            ->assertSee(__('orphans.file_sponsorship_hint'));
+
+        $this->actingAs($admin)
+            ->patch(route('dashboard.orphans.sponsorship', $family), [
+                'sponsorship_scope' => 'file',
+                'sponsorship_status' => OrphanFamily::SPONSORSHIP_SPONSORED,
+            ])
+            ->assertSessionHasErrors(['sponsor_id', 'monthly_amount']);
+
+        $this->actingAs($admin)
+            ->patch(route('dashboard.orphans.sponsorship', $family), $terms)
+            ->assertRedirect(route('dashboard.orphans.show', $family));
+
+        $ahmadSponsorship = $ahmad->activeSponsorship()->first();
+        $salmaSponsorship = $salma->activeSponsorship()->first();
+
+        $this->assertSame('50.00', $ahmadSponsorship->monthly_amount);
+        $this->assertSame('50.00', $salmaSponsorship->monthly_amount);
+        $this->assertSame($sponsor->id, $ahmadSponsorship->sponsor_id);
+        $this->assertSame($sponsor->id, $salmaSponsorship->sponsor_id);
+        $this->assertSame('2026-10-01', $ahmadSponsorship->started_at->toDateString());
+        $this->assertSame('2026-12-31', $ahmadSponsorship->planned_ended_at->toDateString());
+        $this->assertSame(Sponsorship::RENEWAL_PREPAID, $salmaSponsorship->renewal_type);
+        $this->assertTrue($other->refresh()->isAvailable());
+        $this->assertSame(2, Sponsorship::query()->active()->count());
+
+        $period = __('sponsors.prepaid_period', ['from' => '2026-10-01', 'until' => '2026-12-31']);
+        $this->actingAs($admin)->get(route('dashboard.orphans.finance', $family))
+            ->assertOk()
+            ->assertSee($period);
+
+        $this->actingAs($admin)
+            ->patch(route('dashboard.orphans.sponsorship', $family), [
+                'sponsorship_scope' => 'each',
+                'orphans' => [
+                    $ahmad->id => $terms,
+                    $salma->id => ['sponsorship_status' => OrphanFamily::SPONSORSHIP_AVAILABLE],
+                ],
+            ])
+            ->assertRedirect(route('dashboard.orphans.show', $family));
+
+        $this->assertFalse($ahmad->refresh()->isAvailable());
+        $this->assertTrue($salma->refresh()->isAvailable());
+    }
+
     public function test_sponsorship_history_cannot_be_deleted_with_its_file_or_child(): void
     {
         $admin = User::factory()->create();
@@ -613,7 +682,7 @@ class DashboardOrphansTest extends TestCase
             'father_death_date' => $family->father_death_date->toDateString(),
             'father_death_cause' => $family->father_death_cause,
             'orphans' => [
-                ['full_name' => 'عمر محمد سالم أبو عيد', 'birth_date' => '2019-01-05', 'national_id' => '434567890', 'education_stage' => 'under_school_age', 'health_status' => 'healthy'],
+                ['full_name' => 'عمر محمد سالم أبو عيد', 'birth_date' => '2019-01-05', 'national_id' => '423456789', 'education_stage' => 'under_school_age', 'health_status' => 'healthy'],
             ],
         ];
 
@@ -621,8 +690,126 @@ class DashboardOrphansTest extends TestCase
             ->assertSessionHasErrors('orphans');
         $this->assertModelExists($sponsorship->orphan);
 
-        $this->actingAs($admin)->delete(route('dashboard.orphans.destroy', $family))
+        $editor = User::factory()->create(['role' => User::ROLE_EDITOR]);
+        $this->actingAs($editor)->delete(route('dashboard.orphans.destroy', $family))
             ->assertSessionHasErrors('sponsorship');
+        $this->actingAs($editor)->delete(route('dashboard.orphans.sponsorship.clear', $family))
+            ->assertForbidden();
         $this->assertModelExists($family);
+        $this->assertModelExists($sponsorship);
+    }
+
+    public function test_an_administrator_can_clear_a_sponsorship_or_delete_the_file_with_its_finance_record(): void
+    {
+        $admin = User::factory()->create();
+        $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $sponsorship = Sponsorship::factory()->create();
+        $family = $sponsorship->family;
+        $orphan = $sponsorship->orphan;
+        $sponsor = $sponsorship->sponsor;
+        $family->update([
+            'review_status' => OrphanFamily::REVIEW_APPROVED,
+            'sponsorship_status' => OrphanFamily::SPONSORSHIP_SPONSORED,
+            'sponsorship_amount' => 80,
+        ]);
+        $orphan->update(['sponsorship_status' => OrphanFamily::SPONSORSHIP_SPONSORED]);
+        $disbursement = SponsorshipDisbursement::factory()->create([
+            'sponsorship_id' => $sponsorship->id,
+            'notes' => 'صرف تجريبي يجب أن يختفي',
+        ]);
+        $request = SponsorRequest::factory()->create([
+            'sponsorship_id' => $sponsorship->id,
+            'sponsor_id' => $sponsor->id,
+        ]);
+        $other = Sponsorship::factory()->create();
+
+        $this->actingAs($admin)->get(route('dashboard.orphans.show', $family))
+            ->assertOk()
+            ->assertSee(__('orphans.clear_sponsorship'));
+
+        $this->actingAs($superAdmin)
+            ->delete(route('dashboard.orphans.sponsorship.clear', $family))
+            ->assertRedirect(route('dashboard.orphans.show', $family));
+
+        $family->refresh();
+        $this->assertTrue($family->isAvailable());
+        $this->assertNull($family->sponsorship_amount);
+        $this->assertTrue($orphan->refresh()->isAvailable());
+        $this->assertModelMissing($sponsorship);
+        $this->assertModelMissing($disbursement);
+        $this->assertModelMissing($request);
+        $this->assertModelExists($sponsor);
+        $this->assertModelExists($other);
+        $this->assertSame(OrphanFamily::SPONSORSHIP_AVAILABLE, $family->currentStatus());
+
+        $this->actingAs($admin)->get(route('dashboard.orphans.finance', $family))
+            ->assertOk()
+            ->assertDontSee('صرف تجريبي يجب أن يختفي');
+        $this->actingAs($admin)->get(route('dashboard.sponsors.show', $sponsor))
+            ->assertOk()
+            ->assertDontSee($orphan->full_name);
+
+        $second = Sponsorship::factory()->create();
+        $secondFamily = $second->family;
+        SponsorshipDisbursement::factory()->create(['sponsorship_id' => $second->id]);
+
+        $this->actingAs($admin)
+            ->delete(route('dashboard.orphans.destroy', $secondFamily))
+            ->assertRedirect(route('dashboard.orphans.index', ['status' => $secondFamily->review_status]));
+
+        $this->assertModelMissing($secondFamily);
+        $this->assertModelMissing($second);
+        $this->assertSame(0, SponsorshipDisbursement::query()->where('sponsorship_id', $second->id)->count());
+        $this->assertModelExists($second->sponsor);
+    }
+
+    public function test_orphan_list_filters_by_type_area_and_number_of_people(): void
+    {
+        $admin = User::factory()->create();
+        $widow = OrphanFamily::factory()->approved()->widowFamily()->create([
+            'father_full_name' => 'والد الأرملة للتصفية',
+        ]);
+        Orphan::factory()->for($widow, 'family')->count(2)->create();
+        $orphan = OrphanFamily::factory()->approved()->create([
+            'father_full_name' => 'والد اليتيم للتصفية',
+        ]);
+        Orphan::factory()->for($orphan, 'family')->create();
+        $survivor = OrphanFamily::factory()->approved()->create([
+            'type' => OrphanFamily::TYPE_SOLE_SURVIVOR,
+            'father_full_name' => 'والد الناجي للتصفية',
+            'guardian_residence_area' => 'rafah',
+        ]);
+        Orphan::factory()->for($survivor, 'family')->create(['residence_area' => 'rafah']);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.orphans.index', ['status' => 'approved', 'type' => 'widow_family']))
+            ->assertOk()
+            ->assertSee($widow->mother_full_name)
+            ->assertDontSee('والد اليتيم للتصفية')
+            ->assertDontSee('والد الناجي للتصفية');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.orphans.index', ['status' => 'approved', 'area' => 'rafah']))
+            ->assertOk()
+            ->assertSee('والد الناجي للتصفية')
+            ->assertDontSee($widow->mother_full_name);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.orphans.index', ['status' => 'approved', 'members' => 2]))
+            ->assertOk()
+            ->assertSee($widow->mother_full_name)
+            ->assertDontSee('والد اليتيم للتصفية')
+            ->assertDontSee('والد الناجي للتصفية');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.orphans.index', [
+                'status' => 'approved',
+                'type' => 'widow_family',
+                'area' => 'nuseirat_camp',
+                'members' => 2,
+            ]))
+            ->assertOk()
+            ->assertSee($widow->mother_full_name)
+            ->assertDontSee('والد اليتيم للتصفية');
     }
 }

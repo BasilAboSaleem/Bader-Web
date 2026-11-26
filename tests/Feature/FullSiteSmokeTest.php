@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\BeneficiaryAppeal;
+use App\Models\BeneficiaryFamily;
 use App\Models\Campaign;
 use App\Models\CompletedProject;
 use App\Models\Donation;
@@ -16,7 +18,6 @@ use App\Models\Program;
 use App\Models\Region;
 use App\Models\Sponsor;
 use App\Models\SponsorRequest;
-use App\Models\Sponsorship;
 use App\Models\SponsorshipCase;
 use App\Models\SponsorshipDisbursement;
 use App\Models\Story;
@@ -37,6 +38,9 @@ class FullSiteSmokeTest extends TestCase
 
     /** Route parameter name => model whose first record is used to build the URL. */
     private const DASHBOARD_BINDINGS = [
+        'beneficiaryFamily' => BeneficiaryFamily::class,
+        'beneficiaryAppeal' => BeneficiaryAppeal::class,
+        'beneficiaryProject' => BeneficiaryProject::class,
         'campaign' => Campaign::class,
         'completedProject' => CompletedProject::class,
         'donation' => Donation::class,
@@ -66,7 +70,9 @@ class FullSiteSmokeTest extends TestCase
         $region = Region::query()->firstOrFail();
         SponsorshipCase::factory()->create(['region_id' => $region->id]);
         Orphan::factory()->for(OrphanFamily::factory()->approved()->widowFamily(), 'family')->create();
-        $sponsorship = Sponsorship::factory()->create();
+        BeneficiaryFamily::factory()->create();
+        $beneficiaryFamily = BeneficiaryFamily::factory()->create();
+        BeneficiaryAppeal::factory()->create(['beneficiary_family_id' => $beneficiaryFamily->id]);
         SponsorRequest::factory()->create(['sponsorship_id' => $sponsorship->id, 'sponsor_id' => $sponsorship->sponsor_id]);
         SponsorshipDisbursement::factory()->create(['sponsorship_id' => $sponsorship->id]);
         Facility::query()->update(['region_id' => $region->id]);

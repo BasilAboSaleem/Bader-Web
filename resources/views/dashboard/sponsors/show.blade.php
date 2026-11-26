@@ -50,6 +50,10 @@
     <div class="rounded-xl border border-error-500/20 bg-error-50 p-4 text-theme-sm font-medium text-error-700 dark:bg-error-500/10 dark:text-error-400" role="alert">{{ $message }}</div>
   @enderror
 
+  @error('sponsorship')
+    <div class="rounded-xl border border-error-500/20 bg-error-50 p-4 text-theme-sm font-medium text-error-700 dark:bg-error-500/10 dark:text-error-400" role="alert">{{ $message }}</div>
+  @enderror
+
   @if (session('invitation_link'))
     <div class="rounded-xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-500/30 dark:bg-brand-500/10" data-copy-scope>
       <p class="text-theme-sm font-semibold text-brand-700 dark:text-brand-300">{{ __('sponsors.invitation_title') }}</p>
@@ -86,7 +90,7 @@
       @if ($endedSponsorships->isNotEmpty())
         <div class="{{ $card }}">
           <h2 class="{{ $cardTitle }}">{{ __('sponsors.history_title') }} ({{ $endedSponsorships->count() }})</h2>
-          <x-dashboard.sponsorships-table :sponsorships="$endedSponsorships" />
+          <x-dashboard.sponsorships-table :sponsorships="$endedSponsorships" :editable="auth()->user()?->canManageFinance() ?? false" />
         </div>
       @endif
     </div>

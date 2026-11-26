@@ -38,7 +38,14 @@
       @if ($canManageOrphans)
         <a href="{{ route('dashboard.orphans.edit', $family) }}"
           class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">{{ __('dashboard.edit') }}</a>
-        <form action="{{ route('dashboard.orphans.destroy', $family) }}" method="POST" onsubmit="return confirm('{{ __('dashboard.confirm_delete') }}')">
+        @if ($canManageFinance && $family->sponsorships->isNotEmpty())
+          <form action="{{ route('dashboard.orphans.sponsorship.clear', $family) }}" method="POST" onsubmit="return confirm('{{ __('orphans.confirm_clear_sponsorship') }}')">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="inline-flex items-center rounded-lg border border-error-200 bg-error-50 px-4 py-2.5 text-theme-sm font-medium text-error-600 hover:bg-error-100 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">{{ __('orphans.clear_sponsorship') }}</button>
+          </form>
+        @endif
+        <form action="{{ route('dashboard.orphans.destroy', $family) }}" method="POST" onsubmit="return confirm('{{ $canManageFinance && $family->sponsorships->isNotEmpty() ? __('orphans.confirm_delete_with_sponsorship') : __('dashboard.confirm_delete') }}')">
           @csrf
           @method('DELETE')
           <button type="submit" class="inline-flex items-center rounded-lg border border-error-200 bg-error-50 px-4 py-2.5 text-theme-sm font-medium text-error-600 hover:bg-error-100 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">{{ __('dashboard.delete') }}</button>
@@ -90,6 +97,8 @@
 
       <div class="{{ $card }}">
         <h2 class="{{ $cardTitle }}">{{ __('sponsors.report.finance_case') }}</h2>
+        @include('dashboard.orphans.partials.prepaid-disbursement', ['family' => $family])
+        @include('dashboard.disbursements.partials.paid-on-editor', ['disbursements' => $disbursements ?? collect()])
         @include('reports.partials.case-finance-body', [
             'family' => $family,
             'sponsorName' => $sponsorName ?? '—',
@@ -181,13 +190,57 @@
               </label>
             </x-dashboard.orphan-sponsor-fields>
           @else
-            <div class="space-y-4">
+            @php
+              $activeSponsorships = $family->activeSponsorships;
+              $sharedKey = fn ($row): string => implode('|', [
+                  $row->sponsor_id,
+                  $row->monthly_amount,
+                  $row->currency,
+                  $row->started_at?->toDateString(),
+                  $row->renewal_type,
+                  $row->planned_ended_at?->toDateString(),
+              ]);
+              $fileSponsorship = $activeSponsorships->first();
+              $sameTerms = $family->orphans->isNotEmpty()
+                  && $activeSponsorships->count() === $family->orphans->count()
+                  && $activeSponsorships->map($sharedKey)->unique()->count() === 1;
+              $sponsorshipScope = old('sponsorship_scope', $sameTerms ? 'file' : 'each');
+            @endphp
+            <label class="mb-4 block">
+              <span class="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-400">{{ __('orphans.sponsorship_scope') }}</span>
+              <select name="sponsorship_scope" data-sponsorship-scope class="{{ $inputClass }}">
+                <option value="each" @selected($sponsorshipScope === 'each')>{{ __('orphans.sponsorship_scope_each') }}</option>
+                <option value="file" @selected($sponsorshipScope === 'file')>{{ __('orphans.sponsorship_scope_file') }}</option>
+              </select>
+              <span class="mt-1 block text-theme-xs text-gray-500 dark:text-gray-400">{{ __('orphans.sponsorship_scope_hint') }}</span>
+            </label>
+            <fieldset data-sponsorship-mode="each" class="space-y-4" @disabled($sponsorshipScope !== 'each') @if ($sponsorshipScope !== 'each') hidden @endif>
               @foreach ($family->orphans as $orphan)
                 <x-dashboard.orphan-sponsor-fields :label="$orphan->full_name" :status="$orphan->sponsorship_status" :sponsorship="$orphan->activeSponsorship"
                   :sponsors="$sponsors" :prefix="'orphans['.$orphan->id.']'" :input-class="$inputClass"
                   class="rounded-xl border border-gray-200 p-3 dark:border-gray-800" />
               @endforeach
-            </div>
+            </fieldset>
+            <fieldset data-sponsorship-mode="file" @disabled($sponsorshipScope !== 'file') @if ($sponsorshipScope !== 'file') hidden @endif>
+              <x-dashboard.orphan-sponsor-fields :label="__('orphans.file_sponsorship')" :status="$sameTerms ? \App\Models\OrphanFamily::SPONSORSHIP_SPONSORED : \App\Models\OrphanFamily::SPONSORSHIP_AVAILABLE" :sponsorship="$fileSponsorship"
+                :sponsors="$sponsors" :input-class="$inputClass">
+                <p class="text-theme-xs text-gray-500 dark:text-gray-400">{{ __('orphans.file_sponsorship_hint') }}</p>
+              </x-dashboard.orphan-sponsor-fields>
+            </fieldset>
+            <script>
+              (function () {
+                var select = document.querySelector('[data-sponsorship-scope]');
+                if (!select) return;
+                var apply = function () {
+                  document.querySelectorAll('[data-sponsorship-mode]').forEach(function (panel) {
+                    var on = panel.getAttribute('data-sponsorship-mode') === select.value;
+                    panel.hidden = !on;
+                    panel.disabled = !on;
+                  });
+                };
+                select.addEventListener('change', apply);
+              })();
+            </script>
           @endif
           <button type="submit" class="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white hover:bg-brand-600">{{ __('dashboard.save_changes') }}</button>
         </form>

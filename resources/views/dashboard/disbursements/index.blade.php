@@ -59,9 +59,17 @@
       <p class="mb-3 text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ __('sponsors.disbursements.manage') }}</p>
       <ul class="divide-y divide-gray-100 dark:divide-gray-800">
         @foreach ($disbursements as $row)
-          <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-theme-sm">
+          <li class="flex flex-wrap items-center justify-between gap-3 py-2 text-theme-sm">
             <span>{{ $row->sponsorship->beneficiaryName() }} — <span dir="ltr">{{ $row->periodLabel() }}</span></span>
-            <button type="submit" form="delete-disbursement-{{ $row->id }}" onclick="return confirm('{{ __('dashboard.confirm_delete') }}')" class="text-error-600 hover:underline">{{ __('dashboard.delete') }}</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <form action="{{ route('dashboard.disbursements.update', $row) }}" method="POST" class="flex items-center gap-2">
+                @csrf
+                @method('PATCH')
+                <input type="date" name="paid_on" value="{{ $row->paid_on->toDateString() }}" required class="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm dark:border-gray-700 dark:bg-gray-900">
+                <button type="submit" class="rounded-lg border border-gray-300 px-3 py-2 text-theme-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">{{ __('sponsors.disbursements.paid_on_save') }}</button>
+              </form>
+              <button type="submit" form="delete-disbursement-{{ $row->id }}" onclick="return confirm('{{ __('dashboard.confirm_delete') }}')" class="text-error-600 hover:underline">{{ __('dashboard.delete') }}</button>
+            </div>
           </li>
         @endforeach
       </ul>

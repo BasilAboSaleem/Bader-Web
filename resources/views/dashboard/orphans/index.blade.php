@@ -37,23 +37,73 @@
     </div>
   @endif
 
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap gap-2">
+  @php
+    $fieldClass = 'h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-theme-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90';
+    $filtersActive = $search !== '' || $type !== '' || $area !== '' || $members !== null;
+  @endphp
+
+  <section class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+    <div class="flex flex-wrap gap-2 border-b border-gray-100 px-4 py-4 dark:border-gray-800 sm:px-5">
       @foreach (\App\Models\OrphanFamily::REVIEW_STATUSES as $status)
-        <a href="{{ route('dashboard.orphans.index', ['status' => $status]) }}"
-          class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-theme-xs font-medium {{ $currentStatus === $status ? 'bg-brand-500 text-white' : 'border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-400' }}">
+        <a href="{{ route('dashboard.orphans.index', array_filter(['status' => $status, 'q' => $search, 'type' => $type, 'area' => $area, 'members' => $members])) }}"
+          class="inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-theme-sm font-medium {{ $currentStatus === $status ? 'bg-brand-500 text-white' : 'border border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300' }}">
           {{ __('orphans.review_tab.'.$status) }}
-          <span class="rounded-full bg-black/10 px-1.5 text-[11px]">{{ $statusCounts[$status] ?? 0 }}</span>
+          <span class="rounded-md px-1.5 text-theme-xs {{ $currentStatus === $status ? 'bg-white/20' : 'bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300' }}">{{ $statusCounts[$status] ?? 0 }}</span>
         </a>
       @endforeach
     </div>
-    <form method="GET" action="{{ route('dashboard.orphans.index') }}" class="flex w-full items-center gap-2 sm:w-auto">
+
+    <form method="GET" action="{{ route('dashboard.orphans.index') }}" class="space-y-4 px-4 py-5 sm:px-5">
       <input type="hidden" name="status" value="{{ $currentStatus }}">
-      <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('orphans.search_placeholder') }}" aria-label="{{ __('orphans.search_placeholder') }}"
-        class="h-10 min-w-0 flex-1 sm:w-64 sm:flex-none rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm text-gray-800 shadow-theme-xs dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
-      <button type="submit" class="h-10 rounded-lg border border-gray-300 bg-white px-4 text-theme-sm font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">{{ __('orphans.search') }}</button>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-theme-sm font-bold text-gray-900 dark:text-white">{{ __('orphan_filters.heading') }}</h2>
+        <p class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ __('orphan_filters.results', ['count' => $families->total()]) }}</p>
+      </div>
+      <label class="block">
+        <span class="mb-1.5 block text-theme-xs font-medium text-gray-600 dark:text-gray-400">{{ __('orphans.search') }}</span>
+        <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('orphans.search_placeholder') }}" aria-label="{{ __('orphans.search_placeholder') }}" class="{{ $fieldClass }}">
+      </label>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <label class="block">
+          <span class="mb-1.5 block text-theme-xs font-medium text-gray-600 dark:text-gray-400">{{ __('orphan_filters.type') }}</span>
+          <select name="type" class="{{ $fieldClass }}">
+            <option value="">{{ __('orphan_filters.any_type') }}</option>
+            @foreach (\App\Models\OrphanFamily::TYPES as $caseType)
+              <option value="{{ $caseType }}" @selected($type === $caseType)>{{ __('orphans.type.'.$caseType) }}</option>
+            @endforeach
+          </select>
+        </label>
+        <label class="block">
+          <span class="mb-1.5 block text-theme-xs font-medium text-gray-600 dark:text-gray-400">{{ __('orphan_filters.area') }}</span>
+          <select name="area" class="{{ $fieldClass }}">
+            <option value="">{{ __('orphan_filters.any_area') }}</option>
+            @foreach (config('bader.residence_areas') as $governorate => $areas)
+              <optgroup label="{{ __('orphans.governorate.'.$governorate) }}">
+                @foreach ($areas as $areaKey)
+                  <option value="{{ $areaKey }}" @selected($area === $areaKey)>{{ __('orphans.area.'.$areaKey) }}</option>
+                @endforeach
+              </optgroup>
+            @endforeach
+          </select>
+        </label>
+        <label class="block">
+          <span class="mb-1.5 block text-theme-xs font-medium text-gray-600 dark:text-gray-400">{{ __('orphan_filters.members') }}</span>
+          <select name="members" class="{{ $fieldClass }}">
+            <option value="">{{ __('orphan_filters.any_members') }}</option>
+            @for ($count = 1; $count <= \App\Models\OrphanFamily::MAX_ORPHANS; $count++)
+              <option value="{{ $count }}" @selected($members === $count)>{{ $count }}</option>
+            @endfor
+          </select>
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" class="inline-flex h-11 items-center rounded-lg bg-brand-500 px-5 text-theme-sm font-medium text-white hover:bg-brand-600">{{ __('orphan_filters.apply') }}</button>
+        @if ($filtersActive)
+          <a href="{{ route('dashboard.orphans.index', ['status' => $currentStatus]) }}" class="inline-flex h-11 items-center rounded-lg border border-gray-300 bg-white px-4 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">{{ __('orphan_filters.clear') }}</a>
+        @endif
+      </div>
     </form>
-  </div>
+  </section>
 
   <div class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
     <div class="overflow-x-auto">
