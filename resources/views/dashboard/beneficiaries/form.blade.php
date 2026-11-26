@@ -76,8 +76,12 @@
         <label for="area" class="{{ $labelClass }}">{{ __('beneficiaries.area') }}</label>
         <select id="area" name="area" class="{{ $inputClass }}">
           <option value="">{{ __('beneficiaries.optional') }}</option>
-          @foreach (\App\Models\BeneficiaryFamily::AREAS as $area)
-            <option value="{{ $area }}" @selected($value('area') === $area)>{{ __('beneficiaries.area.'.$area) }}</option>
+          @foreach (\App\Models\BeneficiaryFamily::AREA_GROUPS as $governorate => $areas)
+            <optgroup label="{{ __('beneficiaries.governorate.'.$governorate) }}">
+              @foreach ($areas as $area)
+                <option value="{{ $area }}" @selected($value('area') === $area)>{{ __('beneficiaries.area.'.$area) }}</option>
+              @endforeach
+            </optgroup>
           @endforeach
         </select>
       </div>
@@ -98,8 +102,12 @@
         <label for="original_residence" class="{{ $labelClass }}">{{ __('beneficiaries.original_residence') }}</label>
         <select id="original_residence" name="original_residence" class="{{ $inputClass }}">
           <option value="">{{ __('beneficiaries.optional') }}</option>
-          @foreach (\App\Models\BeneficiaryFamily::AREAS as $origin)
-            <option value="{{ $origin }}" @selected($value('original_residence') === $origin)>{{ __('beneficiaries.area.'.$origin) }}</option>
+          @foreach (\App\Models\BeneficiaryFamily::AREA_GROUPS as $governorate => $areas)
+            <optgroup label="{{ __('beneficiaries.governorate.'.$governorate) }}">
+              @foreach ($areas as $origin)
+                <option value="{{ $origin }}" @selected($value('original_residence') === $origin)>{{ __('beneficiaries.area.'.$origin) }}</option>
+              @endforeach
+            </optgroup>
           @endforeach
         </select>
       </div>

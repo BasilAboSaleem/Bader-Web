@@ -23,8 +23,28 @@ class BeneficiaryFamily extends Model
     /** @var list<string> */
     public const DISPLACEMENT_TYPES = ['shelter', 'outside_shelter', 'resident'];
 
-    /** @var list<string> */
-    public const AREAS = ['north_gaza', 'gaza', 'deir_al_balah', 'khan_younis', 'rafah'];
+    /**
+     * Gaza Strip localities for current and original residence, grouped by governorate.
+     * The first key of each group is the governorate itself, so families already stored
+     * against that value stay valid.
+     *
+     * @var array<string, list<string>>
+     */
+    public const AREA_GROUPS = [
+        'north_gaza' => ['north_gaza', 'jabalia', 'jabalia_camp', 'beit_lahia', 'beit_hanoun', 'umm_al_nasr'],
+        'gaza' => ['gaza', 'beach_camp', 'shujaia', 'zaytoun', 'tuffah', 'daraj', 'sabra', 'rimal', 'sheikh_radwan', 'nasr', 'tal_al_hawa', 'sheikh_ajleen'],
+        'middle_area' => ['deir_al_balah', 'deir_al_balah_camp', 'zawayda', 'musaddar', 'wadi_salqa', 'nuseirat', 'nuseirat_camp', 'bureij', 'bureij_camp', 'maghazi', 'maghazi_camp', 'zahra', 'mughraqa', 'wadi_gaza'],
+        'khan_younis' => ['khan_younis', 'khan_younis_camp', 'bani_suheila', 'abasan_kabira', 'abasan_jadida', 'khuzaa', 'qarara', 'fukhari', 'qizan_najjar', 'mawasi_khan_younis'],
+        'rafah' => ['rafah', 'rafah_camp', 'tal_sultan', 'shokat_al_sufi', 'bayuk', 'mawasi_rafah'],
+    ];
+
+    /**
+     * @return list<string>
+     */
+    public static function areaKeys(): array
+    {
+        return array_values(array_unique(array_merge(...array_values(self::AREA_GROUPS))));
+    }
 
     protected $fillable = [
         'head_name',

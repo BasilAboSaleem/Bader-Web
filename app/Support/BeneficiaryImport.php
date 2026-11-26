@@ -600,8 +600,9 @@ final class BeneficiaryImport
     }
 
     /**
-     * Current and original residence are optional. A blank, a dash, or a value outside the five
-     * areas is stored empty instead of rejecting the family.
+     * Current and original residence are optional. A blank, a dash, or an unknown place
+     * is stored empty instead of rejecting the family. A governorate name still maps to that
+     * governorate, and a locality name maps to the locality.
      */
     private static function area(string $value): ?string
     {
@@ -629,15 +630,61 @@ final class BeneficiaryImport
     {
         return self::labelMap([
             'شمال غزة' => 'north_gaza',
+            'جباليا' => 'jabalia',
+            'مخيم جباليا' => 'jabalia_camp',
+            'بيت لاهيا' => 'beit_lahia',
+            'بيت حانون' => 'beit_hanoun',
+            'أم النصر' => 'umm_al_nasr',
             'غزة' => 'gaza',
             'مدينة غزة' => 'gaza',
+            'مخيم الشاطئ' => 'beach_camp',
+            'الشجاعية' => 'shujaia',
+            'الزيتون' => 'zaytoun',
+            'التفاح' => 'tuffah',
+            'الدرج' => 'daraj',
+            'الصبرة' => 'sabra',
+            'الرمال' => 'rimal',
+            'الشيخ رضوان' => 'sheikh_radwan',
+            'حي النصر' => 'nasr',
+            'تل الهوا' => 'tal_al_hawa',
+            'الشيخ عجلين' => 'sheikh_ajleen',
             'دير البلح' => 'deir_al_balah',
             'الوسطى' => 'deir_al_balah',
             'وسطى' => 'deir_al_balah',
             'المحافظة الوسطى' => 'deir_al_balah',
+            'مخيم دير البلح' => 'deir_al_balah_camp',
+            'الزوايدة' => 'zawayda',
+            'المصدر' => 'musaddar',
+            'وادي السلقا' => 'wadi_salqa',
+            'النصيرات' => 'nuseirat',
+            'مخيم النصيرات' => 'nuseirat_camp',
+            'البريج' => 'bureij',
+            'مخيم البريج' => 'bureij_camp',
+            'المغازي' => 'maghazi',
+            'مخيم المغازي' => 'maghazi_camp',
+            'الزهراء' => 'zahra',
+            'المغراقة' => 'mughraqa',
+            'وادي غزة' => 'wadi_gaza',
+            'جحر الديك' => 'wadi_gaza',
             'خانيونس' => 'khan_younis',
             'خان يونس' => 'khan_younis',
+            'مخيم خان يونس' => 'khan_younis_camp',
+            'مخيم خانيونس' => 'khan_younis_camp',
+            'بني سهيلا' => 'bani_suheila',
+            'عبسان الكبيرة' => 'abasan_kabira',
+            'عبسان الجديدة' => 'abasan_jadida',
+            'خزاعة' => 'khuzaa',
+            'القرارة' => 'qarara',
+            'الفخاري' => 'fukhari',
+            'قيزان النجار' => 'qizan_najjar',
+            'مواصي خان يونس' => 'mawasi_khan_younis',
+            'مواصي خانيونس' => 'mawasi_khan_younis',
             'رفح' => 'rafah',
+            'مخيم رفح' => 'rafah_camp',
+            'تل السلطان' => 'tal_sultan',
+            'الشوكة' => 'shokat_al_sufi',
+            'البيوك' => 'bayuk',
+            'مواصي رفح' => 'mawasi_rafah',
         ]);
     }
 

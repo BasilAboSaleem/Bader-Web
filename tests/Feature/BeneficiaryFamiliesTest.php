@@ -12,6 +12,23 @@ class BeneficiaryFamiliesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_current_residence_lists_gaza_localities_and_keeps_saved_governorates(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.beneficiaries.create'))
+            ->assertOk()
+            ->assertSee(__('beneficiaries.governorate.middle_area'))
+            ->assertSee(__('beneficiaries.area.nuseirat'))
+            ->assertSee(__('beneficiaries.area.nuseirat_camp'))
+            ->assertSee(__('beneficiaries.area.musaddar'))
+            ->assertSee(__('beneficiaries.area.wadi_salqa'))
+            ->assertSee(__('beneficiaries.area.deir_al_balah'))
+            ->assertSee(__('beneficiaries.area.north_gaza'))
+            ->assertSee(__('beneficiaries.area.tal_sultan'));
+    }
+
     public function test_admin_can_add_a_family_with_only_the_name_and_national_id(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);

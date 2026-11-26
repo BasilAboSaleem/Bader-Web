@@ -163,10 +163,10 @@ class BeneficiaryFamilyController extends Controller
             'family_size' => ['nullable', 'integer', 'min:1', 'max:50'],
             'phone' => ['nullable', 'string', 'max:30'],
             'residence_status' => ['nullable', Rule::in(BeneficiaryFamily::RESIDENCE_STATUSES)],
-            'area' => ['nullable', Rule::in(BeneficiaryFamily::AREAS)],
+            'area' => ['nullable', Rule::in(BeneficiaryFamily::areaKeys())],
             'shelter' => ['nullable', 'string', 'max:255'],
             'displacement_type' => ['nullable', Rule::in(BeneficiaryFamily::DISPLACEMENT_TYPES)],
-            'original_residence' => ['nullable', Rule::in(BeneficiaryFamily::AREAS)],
+            'original_residence' => ['nullable', Rule::in(BeneficiaryFamily::areaKeys())],
         ], [], [
             'head_name' => __('beneficiaries.head_name'),
             'national_id' => __('beneficiaries.national_id'),

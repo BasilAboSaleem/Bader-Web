@@ -179,6 +179,30 @@ class BeneficiaryImportTest extends TestCase
         $this->assertNull($blank->original_residence);
     }
 
+    public function test_a_locality_name_is_stored_without_changing_a_governorate_name(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $file = $this->csv([
+            ['اسم رب الأسرة', 'رقم الهوية', 'المنطقة', 'مكان الإقامة الأصلي'],
+            ['أحمد محمد سالم أبو عيد', '400000014', 'النصيرات', 'مخيم دير البلح'],
+            ['سامي يوسف علي حمدان', '400000006', 'الوسطى', 'رفح'],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('dashboard.beneficiaries.import.preview'), ['file' => $file])
+            ->assertOk();
+        $this->actingAs($admin)
+            ->post(route('dashboard.beneficiaries.import.confirm'), ['token' => session('beneficiary_import.token')]);
+
+        $nuseirat = BeneficiaryFamily::query()->where('national_id', '400000014')->firstOrFail();
+        $this->assertSame('nuseirat', $nuseirat->area);
+        $this->assertSame('deir_al_balah_camp', $nuseirat->original_residence);
+
+        $middle = BeneficiaryFamily::query()->where('national_id', '400000006')->firstOrFail();
+        $this->assertSame('deir_al_balah', $middle->area);
+        $this->assertSame('rafah', $middle->original_residence);
+    }
+
     public function test_an_invalid_family_size_is_stored_empty(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
