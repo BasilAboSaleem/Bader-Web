@@ -119,6 +119,7 @@ class OrphanFamilyController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate(OrphanFamilyInput::rules(documentsRequired: false), [], OrphanFamilyInput::attributes());
+        OrphanFamilyInput::assertNationalIdsAreUnique($validated);
 
         $family = DB::transaction(function () use ($request, $validated): OrphanFamily {
             $family = OrphanFamily::create([
@@ -188,6 +189,7 @@ class OrphanFamilyController extends Controller
             ...$orphanFamily->orphans->pluck('national_id')->all(),
         ]));
         $validated = $request->validate(OrphanFamilyInput::rules(documentsRequired: false, keptIds: $keptIds), [], OrphanFamilyInput::attributes());
+        OrphanFamilyInput::assertNationalIdsAreUnique($validated, $orphanFamily);
         $this->guardSponsorshipHistory($orphanFamily, $validated);
 
         DB::transaction(function () use ($request, $validated, $orphanFamily): void {
@@ -416,7 +418,11 @@ class OrphanFamilyController extends Controller
      */
     private function duplicateNationalIds(OrphanFamily $family): array
     {
-        $numbers = $family->orphans->pluck('national_id')->push($family->mother_national_id)->filter()->unique()->values();
+        $numbers = $family->orphans->pluck('national_id')
+            ->push($family->mother_national_id, $family->guardian_national_id)
+            ->filter()
+            ->unique()
+            ->values();
 
         if ($numbers->isEmpty()) {
             return [];
@@ -434,11 +440,18 @@ class OrphanFamilyController extends Controller
             });
 
         OrphanFamily::query()
-            ->whereIn('mother_national_id', $numbers)
+            ->where(function (Builder $query) use ($numbers): void {
+                $query->whereIn('mother_national_id', $numbers)
+                    ->orWhereIn('guardian_national_id', $numbers);
+            })
             ->whereKeyNot($family->id)
-            ->get(['code', 'mother_national_id'])
-            ->each(function (OrphanFamily $other) use (&$duplicates): void {
-                $duplicates[$other->mother_national_id][] = $other->code;
+            ->get(['code', 'mother_national_id', 'guardian_national_id'])
+            ->each(function (OrphanFamily $other) use (&$duplicates, $numbers): void {
+                foreach (['mother_national_id', 'guardian_national_id'] as $field) {
+                    if (filled($other->{$field}) && $numbers->contains($other->{$field})) {
+                        $duplicates[$other->{$field}][] = $other->code;
+                    }
+                }
             });
 
         return array_map(fn (array $codes): array => array_values(array_unique($codes)), $duplicates);

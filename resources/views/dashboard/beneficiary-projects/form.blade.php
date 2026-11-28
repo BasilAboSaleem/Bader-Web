@@ -55,8 +55,8 @@
         @endif
       </div>
       <div class="sm:col-span-2">
-        <label for="drive_url" class="{{ $labelClass }}">{{ __('beneficiary_projects.drive_url') }} <span class="text-error-500">*</span></label>
-        <input type="url" id="drive_url" name="drive_url" value="{{ $value('drive_url') }}" required maxlength="500" dir="ltr" placeholder="https://drive.google.com/..." class="{{ $inputClass }}">
+        <label for="drive_url" class="{{ $labelClass }}">{{ __('beneficiary_projects.drive_url') }} <span class="text-theme-xs font-normal text-gray-400">{{ __('beneficiaries.optional') }}</span></label>
+        <input type="url" id="drive_url" name="drive_url" value="{{ $value('drive_url') }}" maxlength="500" dir="ltr" placeholder="https://drive.google.com/..." class="{{ $inputClass }}">
       </div>
       <div class="sm:col-span-2">
         <label for="note" class="{{ $labelClass }}">{{ __('beneficiary_projects.note') }} <span class="text-theme-xs font-normal text-gray-400">{{ __('beneficiaries.optional') }}</span></label>

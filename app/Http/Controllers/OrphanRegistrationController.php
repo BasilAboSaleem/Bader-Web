@@ -34,6 +34,7 @@ class OrphanRegistrationController extends Controller
         }
 
         $validated = $request->validate(OrphanFamilyInput::rules(documentsRequired: true), [], OrphanFamilyInput::attributes());
+        OrphanFamilyInput::assertNationalIdsAreUnique($validated);
 
         /*
          * Each page load carries its own token, so a double tap or a resend on a slow connection

@@ -172,6 +172,79 @@ final class OrphanFamilyInput
     }
 
     /**
+     * Refuse a file when any national ID is repeated in it, or already belongs to another file.
+     * IDs already stored on the file being edited stay valid, including older duplicate files.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public static function assertNationalIdsAreUnique(array $validated, ?OrphanFamily $except = null): void
+    {
+        /** @var array<string, string> $fields */
+        $fields = [];
+
+        foreach (['mother_national_id', 'guardian_national_id'] as $field) {
+            $id = self::storedNationalId($validated[$field] ?? null);
+
+            if ($id !== null) {
+                $fields[$field] = $id;
+            }
+        }
+
+        foreach ($validated['orphans'] ?? [] as $index => $orphan) {
+            if (! is_array($orphan)) {
+                continue;
+            }
+
+            $id = self::storedNationalId($orphan['national_id'] ?? null);
+
+            if ($id !== null) {
+                $fields['orphans.'.$index.'.national_id'] = $id;
+            }
+        }
+
+        /** @var array<string, string> $errors */
+        $errors = [];
+        $seen = [];
+
+        foreach ($fields as $attribute => $id) {
+            $digits = PalestinianId::digits($id);
+
+            if (isset($seen[$digits])) {
+                $errors[$attribute] = __('orphans.national_id_repeated_in_form', ['id' => $id]);
+
+                continue;
+            }
+
+            $seen[$digits] = true;
+        }
+
+        $owned = self::ownedNationalIdDigits($except);
+        $candidates = [];
+
+        foreach ($fields as $attribute => $id) {
+            if (isset($errors[$attribute]) || isset($owned[PalestinianId::digits($id)])) {
+                continue;
+            }
+
+            $candidates[$attribute] = $id;
+        }
+
+        if ($candidates !== []) {
+            $taken = self::registeredNationalIdDigits(array_values($candidates), $except);
+
+            foreach ($candidates as $attribute => $id) {
+                if (isset($taken[PalestinianId::digits($id)])) {
+                    $errors[$attribute] = __('orphans.national_id_already_registered', ['id' => $id]);
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
      * Family columns from validated input; fields that do not apply to the chosen type are cleared.
      *
      * @param  array<string, mixed>  $validated
@@ -308,6 +381,94 @@ final class OrphanFamilyInput
         });
 
         return $response;
+    }
+
+    private static function storedNationalId(mixed $value): ?string
+    {
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        return PalestinianId::canonical($value) ?? $value;
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private static function ownedNationalIdDigits(?OrphanFamily $family): array
+    {
+        if ($family === null) {
+            return [];
+        }
+
+        $family->loadMissing('orphans');
+        $owned = [];
+
+        foreach ([$family->mother_national_id, $family->guardian_national_id, ...$family->orphans->pluck('national_id')->all()] as $value) {
+            $digits = PalestinianId::digits((string) $value);
+
+            if ($digits !== '') {
+                $owned[$digits] = true;
+            }
+        }
+
+        return $owned;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, true>
+     */
+    private static function registeredNationalIdDigits(array $ids, ?OrphanFamily $except): array
+    {
+        $lookup = [];
+
+        foreach ($ids as $id) {
+            foreach (PalestinianId::lookupKeys($id) as $key) {
+                $lookup[$key] = true;
+            }
+        }
+
+        $keys = array_keys($lookup);
+
+        if ($keys === []) {
+            return [];
+        }
+
+        $taken = [];
+        $remember = function (?string $value) use (&$taken): void {
+            $digits = PalestinianId::digits((string) $value);
+
+            if ($digits !== '') {
+                $taken[$digits] = true;
+            }
+        };
+
+        $orphans = Orphan::query()->whereIn('national_id', $keys);
+
+        if ($except !== null) {
+            $orphans->where('orphan_family_id', '!=', $except->id);
+        }
+
+        foreach ($orphans->pluck('national_id') as $value) {
+            $remember($value);
+        }
+
+        $families = OrphanFamily::query()->where(function ($query) use ($keys): void {
+            $query->whereIn('mother_national_id', $keys)
+                ->orWhereIn('guardian_national_id', $keys);
+        });
+
+        if ($except !== null) {
+            $families->whereKeyNot($except->id);
+        }
+
+        foreach ($families->get(['mother_national_id', 'guardian_national_id']) as $family) {
+            $remember($family->mother_national_id);
+            $remember($family->guardian_national_id);
+        }
+
+        return $taken;
     }
 
     /**

@@ -75,6 +75,32 @@ class OrphanImportTest extends TestCase
         $this->assertSame(1, OrphanFamily::count());
     }
 
+    public function test_import_rejects_a_national_id_already_stored_on_another_file(): void
+    {
+        $admin = User::factory()->create();
+        $headers = array_values(OrphanImport::COLUMNS);
+        $first = $this->csvUpload([
+            $headers,
+            $this->orphanCsvRow('A1', 'أحمد محمد', '2015-01-01', '400000089'),
+        ]);
+
+        $this->actingAs($admin)->post(route('dashboard.orphans.import.store'), ['file' => $first])
+            ->assertSessionHasNoErrors();
+
+        $second = $this->csvUpload([
+            $headers,
+            $this->orphanCsvRow('B1', 'اسم آخر', '2016-01-01', '400000089'),
+        ]);
+
+        $this->actingAs($admin)->post(route('dashboard.orphans.import.store'), ['file' => $second])
+            ->assertSessionHasErrors([
+                'orphans.0.national_id' => __('orphans.national_id_already_registered', ['id' => '400000089']),
+            ]);
+
+        $this->assertSame(1, OrphanFamily::count());
+        $this->assertSame(1, Orphan::count());
+    }
+
     public function test_viewers_cannot_import_orphans(): void
     {
         $viewer = User::factory()->create(['role' => User::ROLE_VIEWER]);

@@ -238,6 +238,7 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
         Route::post('dashboard/beneficiary-projects/{beneficiaryProject}/assign/confirm', [BeneficiaryProjectController::class, 'assignCommit'])->name('dashboard.beneficiary-projects.assign.confirm');
         Route::post('dashboard/beneficiary-projects/{beneficiaryProject}/families', [BeneficiaryProjectController::class, 'attach'])->name('dashboard.beneficiary-projects.families.attach');
         Route::patch('dashboard/beneficiary-projects/{beneficiaryProject}/families/{beneficiaryFamily}/receipt', [BeneficiaryProjectController::class, 'updateReceipt'])->name('dashboard.beneficiary-projects.families.receipt');
+        Route::post('dashboard/beneficiary-projects/{beneficiaryProject}/receipts', [BeneficiaryProjectController::class, 'confirmReceipts'])->name('dashboard.beneficiary-projects.receipts.confirm');
         Route::delete('dashboard/beneficiary-projects/{beneficiaryProject}/families/{beneficiaryFamily}', [BeneficiaryProjectController::class, 'detach'])->name('dashboard.beneficiary-projects.families.detach');
         Route::resource('dashboard/beneficiary-projects', BeneficiaryProjectController::class)
             ->names('dashboard.beneficiary-projects')

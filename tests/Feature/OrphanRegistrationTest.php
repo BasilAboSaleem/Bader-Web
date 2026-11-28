@@ -60,6 +60,98 @@ class OrphanRegistrationTest extends TestCase
             ->assertDontSee('مريم');
     }
 
+    public function test_a_national_id_cannot_be_registered_again_on_another_file(): void
+    {
+        $first = $this->widowFamilyInput();
+        $first['orphans'][0]['national_id'] = '423456789';
+        $first['orphans'][1]['national_id'] = '400000006';
+
+        $this->post(route('orphan-registration.store'), $first)
+            ->assertRedirect(route('orphan-registration'));
+
+        $childAgain = [
+            ...$this->widowFamilyInput(),
+            'type' => OrphanFamily::TYPE_ORPHAN,
+            'contact_name' => 'عبد الله سالم أبو عيد',
+            'contact_relation' => 'العم',
+            'contact_phone' => '0599123456',
+            'orphans' => [[
+                'full_name' => 'أحمد محمد سالم أبو عيد',
+                'birth_date' => '2015-06-01',
+                'national_id' => '423456789',
+                'education_stage' => 'primary',
+                'health_status' => 'healthy',
+            ]],
+        ];
+
+        $this->post(route('orphan-registration.store'), $childAgain)
+            ->assertSessionHasErrors([
+                'orphans.0.national_id' => __('orphans.national_id_already_registered', ['id' => '423456789']),
+            ]);
+
+        $motherAgain = $this->widowFamilyInput();
+        $motherAgain['orphans'] = [[
+            'full_name' => 'طفل جديد',
+            'birth_date' => '2016-01-01',
+            'national_id' => '400000006',
+            'education_stage' => 'primary',
+            'health_status' => 'healthy',
+        ]];
+
+        $this->post(route('orphan-registration.store'), $motherAgain)
+            ->assertSessionHasErrors([
+                'mother_national_id' => __('orphans.national_id_already_registered', ['id' => '400000063']),
+            ]);
+
+        $guardianAgain = [
+            ...$this->widowFamilyInput(),
+            'type' => OrphanFamily::TYPE_SOLE_SURVIVOR,
+            'mother_death_date' => '2024-03-10',
+            'mother_death_cause' => 'استشهدت في قصف',
+            'guardian_full_name' => 'خالد أحمد النجار',
+            'guardian_national_id' => '400000063',
+            'guardian_birth_date' => '1985-05-15',
+            'guardian_relation' => 'العم',
+            'guardian_residence_area' => 'nuseirat_camp',
+            'guardian_neighborhood' => 'بلوك 6',
+            'guardian_nearest_landmark' => 'مدرسة العودة',
+            'guardian_birth_country' => 'فلسطين',
+            'guardian_birth_place' => 'دير البلح',
+            'guardian_nationality' => 'فلسطينية',
+            'guardian_phone' => '0598123000',
+            'documents' => [
+                ...$this->widowFamilyInput()['documents'],
+                'mother_death_certificate' => UploadedFile::fake()->image('mother-death.jpg', 1200, 900),
+            ],
+            'orphans' => [[
+                'full_name' => 'سارة محمد سالم أبو عيد',
+                'birth_date' => '2018-09-15',
+                'birth_place' => 'غزة',
+                'national_id' => '400000022',
+                'residence_area' => 'nuseirat_camp',
+                'education_stage' => 'kindergarten',
+                'health_status' => 'healthy',
+            ]],
+        ];
+
+        $this->post(route('orphan-registration.store'), $guardianAgain)
+            ->assertSessionHasErrors([
+                'guardian_national_id' => __('orphans.national_id_already_registered', ['id' => '400000063']),
+            ]);
+
+        $repeated = $this->widowFamilyInput();
+        $repeated['mother_national_id'] = '400000014';
+        $repeated['orphans'][0]['national_id'] = '400000022';
+        $repeated['orphans'][1]['national_id'] = '400000022';
+
+        $this->post(route('orphan-registration.store'), $repeated)
+            ->assertSessionHasErrors([
+                'orphans.1.national_id' => __('orphans.national_id_repeated_in_form', ['id' => '400000022']),
+            ]);
+
+        $this->assertSame(1, OrphanFamily::count());
+    }
+
     public function test_registration_is_refused_without_every_document_or_with_a_file_over_one_megabyte(): void
     {
         $input = $this->widowFamilyInput();

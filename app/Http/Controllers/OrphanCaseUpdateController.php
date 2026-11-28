@@ -109,6 +109,7 @@ class OrphanCaseUpdateController extends Controller
             [],
             OrphanFamilyInput::attributes(),
         );
+        OrphanFamilyInput::assertNationalIdsAreUnique($validated, $family);
 
         $this->guardSponsorshipHistory($family, $validated);
 

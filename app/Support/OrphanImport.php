@@ -92,6 +92,8 @@ final class OrphanImport
             $orphanCount = 0;
 
             foreach ($payloads as $payload) {
+                OrphanFamilyInput::assertNationalIdsAreUnique($payload);
+
                 $family = OrphanFamily::create([
                     ...OrphanFamilyInput::familyAttributes($payload),
                     'source' => OrphanFamily::SOURCE_DASHBOARD,

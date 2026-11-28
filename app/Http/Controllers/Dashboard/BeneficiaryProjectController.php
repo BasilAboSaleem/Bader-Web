@@ -220,6 +220,27 @@ class BeneficiaryProjectController extends Controller
             ->with('status', __('beneficiary_projects.receipt_saved'));
     }
 
+    public function confirmReceipts(Request $request, BeneficiaryProject $beneficiaryProject): RedirectResponse
+    {
+        $data = $request->validate([
+            'received_on' => ['required', 'date'],
+        ], [], [
+            'received_on' => __('beneficiary_projects.receipt_date'),
+        ]);
+
+        $updated = BeneficiaryProjectFamily::query()
+            ->where('beneficiary_project_id', $beneficiaryProject->id)
+            ->update([
+                'receipt_status' => BeneficiaryProjectFamily::RECEIPT_RECEIVED,
+                'receipt_date' => $data['received_on'],
+                'updated_at' => now(),
+            ]);
+
+        return redirect()
+            ->route('dashboard.beneficiary-projects.show', $beneficiaryProject)
+            ->with('status', __('beneficiary_projects.receipt_all_saved', ['count' => $updated]));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -227,7 +248,7 @@ class BeneficiaryProjectController extends Controller
     {
         $rules = [
             'name' => ['required', 'string', 'max:255'],
-            'drive_url' => ['required', 'url', 'max:500'],
+            'drive_url' => ['nullable', 'url', 'max:500'],
             'note' => ['nullable', 'string', 'max:2000'],
             'started_on' => ['required', 'date'],
         ];
@@ -247,6 +268,8 @@ class BeneficiaryProjectController extends Controller
         if (! $project?->isClosed()) {
             unset($data['ended_on']);
         }
+
+        $data['drive_url'] = $data['drive_url'] ?? '';
 
         return $data;
     }

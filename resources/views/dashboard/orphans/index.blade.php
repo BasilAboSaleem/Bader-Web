@@ -5,24 +5,24 @@
 @section('content')
 <div class="space-y-6">
 
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0 max-w-3xl">
       <h1 class="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">{{ __('dashboard.module.orphans') }}</h1>
       <p class="mt-1 text-theme-sm text-gray-500 dark:text-gray-400">{{ __('dashboard.module.orphans_desc') }}</p>
     </div>
     @if (auth()->user()?->canManageOrphans())
       <div class="flex flex-wrap items-center gap-2">
         <a href="{{ route('orphan-registration') }}" target="_blank" rel="noopener"
-          class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+          class="inline-flex h-10 items-center rounded-lg border border-gray-300 bg-white px-4 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
           {{ __('orphans.public_form_link') }}
         </a>
         <a href="{{ route('dashboard.orphans.import') }}"
-          class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+          class="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
           <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L9 8m4-4v12"/></svg>
           <span>{{ __('orphans.import.action') }}</span>
         </a>
         <a href="{{ route('dashboard.orphans.create') }}"
-          class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 transition">
+          class="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-500 px-4 text-theme-sm font-medium text-white shadow-theme-xs hover:bg-brand-600">
           <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
           <span>{{ __('orphans.add_manually') }}</span>
         </a>
@@ -40,6 +40,7 @@
   @php
     $fieldClass = 'h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-theme-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90';
     $filtersActive = $search !== '' || $type !== '' || $area !== '' || $members !== null;
+    $canManageOrphans = auth()->user()?->canManageOrphans() ?? false;
   @endphp
 
   <section class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
@@ -59,11 +60,11 @@
         <h2 class="text-theme-sm font-bold text-gray-900 dark:text-white">{{ __('orphan_filters.heading') }}</h2>
         <p class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ __('orphan_filters.results', ['count' => $families->total()]) }}</p>
       </div>
-      <label class="block">
-        <span class="mb-1.5 block text-theme-xs font-medium text-gray-600 dark:text-gray-400">{{ __('orphans.search') }}</span>
-        <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('orphans.search_placeholder') }}" aria-label="{{ __('orphans.search_placeholder') }}" class="{{ $fieldClass }}">
-      </label>
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <label class="block">
+          <span class="mb-1.5 block text-theme-xs font-medium text-gray-600 dark:text-gray-400">{{ __('orphans.search') }}</span>
+          <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('orphans.search_placeholder') }}" aria-label="{{ __('orphans.search_placeholder') }}" class="{{ $fieldClass }}">
+        </label>
         <label class="block">
           <span class="mb-1.5 block text-theme-xs font-medium text-gray-600 dark:text-gray-400">{{ __('orphan_filters.type') }}</span>
           <select name="type" class="{{ $fieldClass }}">
@@ -103,42 +104,47 @@
         @endif
       </div>
     </form>
-  </section>
 
-  <div class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto border-t border-gray-100 dark:border-gray-800">
       <table class="w-full">
         <thead>
           <tr class="border-b border-gray-100 dark:border-gray-800">
-            @foreach (['orphans.column.code', 'orphans.column.name', 'orphans.column.type', 'orphans.column.orphans_count', 'orphans.column.source', 'orphans.column.status', 'orphans.column.submitted_at'] as $heading)
-              <th class="px-5 py-4 text-center align-middle text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __($heading) }}</th>
-            @endforeach
-            <th class="px-5 py-4 text-center align-middle text-theme-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('dashboard.actions') }}</th>
+            <th class="px-5 py-4 text-start text-theme-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('orphans.column.name') }}</th>
+            <th class="px-5 py-4 text-start text-theme-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('orphans.column.type') }}</th>
+            <th class="px-5 py-4 text-center text-theme-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('orphans.column.orphans_count') }}</th>
+            <th class="px-5 py-4 text-center text-theme-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('orphans.column.status') }}</th>
+            <th class="px-5 py-4 text-center text-theme-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('orphans.column.submitted_at') }}</th>
+            <th class="px-5 py-4 text-end text-theme-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('dashboard.actions') }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
           @forelse ($families as $family)
+            @php
+              $needsReview = $canManageOrphans && $family->review_status === \App\Models\OrphanFamily::REVIEW_PENDING;
+            @endphp
             <tr class="hover:bg-gray-50/50 dark:hover:bg-white/[0.02]">
-              <td class="px-5 py-4 text-center align-middle font-mono text-theme-xs text-gray-600 dark:text-gray-300" dir="ltr">{{ $family->code }}</td>
-              <td class="px-5 py-4 text-center align-middle text-theme-sm font-medium text-gray-800 dark:text-white/90">
-                <a href="{{ route('dashboard.orphans.show', $family) }}" class="hover:text-brand-500">{{ $family->display_name }}</a>
+              <td class="px-5 py-4 text-start align-middle">
+                <a href="{{ route('dashboard.orphans.show', $family) }}" class="text-theme-sm font-medium text-gray-800 hover:text-brand-500 dark:text-white/90">{{ $family->display_name }}</a>
+                <p class="mt-1 font-mono text-theme-xs text-gray-500 dark:text-gray-400" dir="ltr">{{ $family->code }}</p>
               </td>
-              <td class="px-5 py-4 text-center align-middle text-theme-sm text-gray-500 dark:text-gray-400">{{ __('orphans.type.'.$family->type) }}</td>
-              <td class="px-5 py-4 text-center align-middle text-theme-sm text-gray-700 dark:text-gray-300">{{ $family->orphans_count }}</td>
-              <td class="px-5 py-4 text-center align-middle text-theme-xs text-gray-500 dark:text-gray-400">{{ __('orphans.source.'.$family->source) }}</td>
+              <td class="px-5 py-4 text-start align-middle">
+                <p class="text-theme-sm text-gray-700 dark:text-gray-300">{{ __('orphans.type.'.$family->type) }}</p>
+                <p class="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">{{ __('orphans.source.'.$family->source) }}</p>
+              </td>
+              <td class="px-5 py-4 text-center align-middle text-theme-sm font-medium text-gray-700 dark:text-gray-300">{{ $family->orphans_count }}</td>
               <td class="px-5 py-4 text-center align-middle">
                 <x-dashboard.orphan-status :status="$family->currentStatus()" />
               </td>
               <td class="px-5 py-4 text-center align-middle text-theme-xs text-gray-500 dark:text-gray-400" dir="ltr">{{ $family->created_at->format('Y-m-d') }}</td>
-              <td class="px-5 py-4 text-center align-middle">
-                <div class="flex items-center justify-center gap-2">
+              <td class="px-5 py-4 text-end align-middle">
+                <div class="flex items-center justify-end gap-2">
                   <a href="{{ route('dashboard.orphans.show', $family) }}"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2 text-theme-xs font-medium text-white shadow-theme-xs hover:bg-brand-600">
-                    {{ auth()->user()?->canManageOrphans() && $family->review_status === \App\Models\OrphanFamily::REVIEW_PENDING ? __('orphans.review_action') : __('orphans.view') }}
+                    class="inline-flex h-9 items-center rounded-lg px-3 text-theme-xs font-medium {{ $needsReview ? 'bg-brand-500 text-white hover:bg-brand-600' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300' }}">
+                    {{ $needsReview ? __('orphans.review_action') : __('orphans.view') }}
                   </a>
-                  @if (auth()->user()?->canManageOrphans())
+                  @if ($canManageOrphans)
                     <a href="{{ route('dashboard.orphans.edit', $family) }}"
-                      class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-theme-xs font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03]">
+                      class="inline-flex h-9 items-center rounded-lg border border-gray-300 bg-white px-3 text-theme-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
                       {{ __('dashboard.edit') }}
                     </a>
                   @endif
@@ -147,7 +153,7 @@
             </tr>
           @empty
             <tr>
-              <td colspan="8" class="px-5 py-12 text-center text-theme-sm text-gray-400 dark:text-gray-600">{{ __('dashboard.no_records') }}</td>
+              <td colspan="6" class="px-5 py-12 text-center text-theme-sm text-gray-400 dark:text-gray-600">{{ __('dashboard.no_records') }}</td>
             </tr>
           @endforelse
         </tbody>
@@ -157,7 +163,7 @@
     @if ($families->hasPages())
       <div class="border-t border-gray-100 px-5 py-4 dark:border-gray-800">{{ $families->links() }}</div>
     @endif
-  </div>
+  </section>
 
 </div>
 @endsection

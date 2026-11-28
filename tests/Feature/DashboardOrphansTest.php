@@ -184,6 +184,49 @@ class DashboardOrphansTest extends TestCase
         Storage::disk('local')->assertMissing($stored);
     }
 
+    public function test_staff_cannot_open_a_second_file_for_an_existing_national_id(): void
+    {
+        $admin = User::factory()->create();
+        $payload = [
+            'type' => OrphanFamily::TYPE_ORPHAN,
+            'contact_name' => 'عبد الله سالم أبو عيد',
+            'contact_relation' => 'العم',
+            'contact_phone' => '0599123456',
+            'father_full_name' => 'محمد سالم خليل أبو عيد',
+            'father_death_date' => '2024-02-10',
+            'father_death_cause' => 'استشهد في قصف',
+            'orphans' => [[
+                'full_name' => 'أحمد محمد سالم أبو عيد',
+                'birth_date' => '2015-06-01',
+                'national_id' => '400000089',
+                'education_stage' => 'primary',
+                'health_status' => 'healthy',
+            ]],
+        ];
+
+        $this->actingAs($admin)->post(route('dashboard.orphans.store'), $payload)->assertSessionHasNoErrors();
+
+        $family = OrphanFamily::sole();
+        $orphan = $family->orphans()->first();
+
+        $this->actingAs($admin)->post(route('dashboard.orphans.store'), $payload)
+            ->assertSessionHasErrors([
+                'orphans.0.national_id' => __('orphans.national_id_already_registered', ['id' => '400000089']),
+            ]);
+
+        $this->actingAs($admin)->put(route('dashboard.orphans.update', $family), [
+            ...$payload,
+            'contact_phone' => '0599000000',
+            'orphans' => [[
+                ...$payload['orphans'][0],
+                'id' => $orphan->id,
+            ]],
+        ])->assertRedirect(route('dashboard.orphans.show', $family));
+
+        $this->assertSame('0599000000', $family->refresh()->contact_phone);
+        $this->assertSame(1, OrphanFamily::count());
+    }
+
     public function test_admin_adds_a_file_manually_then_edits_its_orphans(): void
     {
         Storage::fake('local');

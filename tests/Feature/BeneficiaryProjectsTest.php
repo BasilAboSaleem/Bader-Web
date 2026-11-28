@@ -37,7 +37,7 @@ class BeneficiaryProjectsTest extends TestCase
         $this->assertNull($project->ended_on);
     }
 
-    public function test_a_project_requires_a_name_and_a_drive_link(): void
+    public function test_a_project_requires_a_name_and_the_drive_link_is_optional(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
 
@@ -51,6 +51,20 @@ class BeneficiaryProjectsTest extends TestCase
             ->assertSessionHasErrors(['name', 'drive_url', 'started_on']);
 
         $this->assertDatabaseCount('beneficiary_projects', 0);
+
+        $this->actingAs($admin)
+            ->post(route('dashboard.beneficiary-projects.store'), [
+                'name' => 'توزيع الأغطية',
+                'started_on' => '2026-11-01',
+            ])
+            ->assertRedirect();
+
+        $project = BeneficiaryProject::query()->sole();
+        $this->assertSame('', $project->drive_url);
+        $this->actingAs($admin)
+            ->get(route('dashboard.beneficiary-projects.show', $project))
+            ->assertOk()
+            ->assertDontSee(__('beneficiary_projects.open_drive'));
     }
 
     public function test_preview_links_only_known_families_and_leaves_unknown_ids_uncreated(): void
@@ -263,6 +277,60 @@ class BeneficiaryProjectsTest extends TestCase
             ->assertRedirect(route('dashboard.beneficiary-projects.show', $project));
 
         $this->assertSame('absent', $project->families()->whereKey($family->id)->first()->pivot->receipt_status);
+    }
+
+    public function test_confirming_receipt_for_everyone_uses_the_chosen_date_on_this_project_only(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $board = User::factory()->create(['role' => User::ROLE_BOARD_MEMBER]);
+        $project = BeneficiaryProject::factory()->create();
+        $other = BeneficiaryProject::factory()->create();
+        $waiting = BeneficiaryFamily::factory()->create(['head_name' => 'أسرة بانتظار التأكيد']);
+        $absent = BeneficiaryFamily::factory()->create(['head_name' => 'أسرة لم تحضر']);
+        $project->families()->attach($waiting->id);
+        $project->families()->attach($absent->id, [
+            'receipt_status' => 'absent',
+            'receipt_date' => '2026-10-01',
+            'receipt_note' => 'غائبة في الجولة الأولى',
+        ]);
+        $other->families()->attach($waiting->id);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.beneficiary-projects.show', $project))
+            ->assertOk()
+            ->assertSee(__('beneficiary_projects.receipt_all'))
+            ->assertDontSee('name="receipt_date"', false);
+
+        $this->actingAs($admin)
+            ->from(route('dashboard.beneficiary-projects.show', $project))
+            ->post(route('dashboard.beneficiary-projects.receipts.confirm', $project), [])
+            ->assertRedirect(route('dashboard.beneficiary-projects.show', $project))
+            ->assertSessionHasErrors('received_on');
+
+        $this->assertSame('waiting', $project->families()->whereKey($waiting->id)->first()->pivot->receipt_status);
+
+        $this->actingAs($board)
+            ->post(route('dashboard.beneficiary-projects.receipts.confirm', $project), [
+                'received_on' => '2026-11-15',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->post(route('dashboard.beneficiary-projects.receipts.confirm', $project), [
+                'received_on' => '2026-11-15',
+            ])
+            ->assertRedirect(route('dashboard.beneficiary-projects.show', $project));
+
+        $waitingPivot = $project->families()->whereKey($waiting->id)->first()->pivot;
+        $absentPivot = $project->families()->whereKey($absent->id)->first()->pivot;
+
+        $this->assertSame('received', $waitingPivot->receipt_status);
+        $this->assertSame('2026-11-15', $waitingPivot->receipt_date->toDateString());
+        $this->assertSame('received', $absentPivot->receipt_status);
+        $this->assertSame('2026-11-15', $absentPivot->receipt_date->toDateString());
+        $this->assertSame('غائبة في الجولة الأولى', $absentPivot->receipt_note);
+        $this->assertSame('أسرة بانتظار التأكيد', $waiting->fresh()->head_name);
+        $this->assertSame('waiting', $other->families()->whereKey($waiting->id)->first()->pivot->receipt_status);
     }
 
     public function test_board_members_cannot_confirm_a_receipt(): void
