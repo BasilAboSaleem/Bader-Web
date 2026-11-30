@@ -114,6 +114,8 @@ class BeneficiaryFamilyController extends Controller
                 ->withErrors(['file' => __('beneficiaries.import.expired')]);
         }
 
+        $lines = $request->input('accept_lines', []);
+        $preview = BeneficiaryImport::withAcceptedLines($preview, is_array($lines) ? $lines : []);
         $saved = BeneficiaryImport::store($preview);
         $request->session()->forget('beneficiary_import');
 

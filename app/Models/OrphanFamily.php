@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -148,6 +149,12 @@ class OrphanFamily extends Model
         return $this->hasMany(Sponsorship::class);
     }
 
+    public function financeReportGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(FinanceReportGroup::class, 'finance_report_group_families')
+            ->withTimestamps();
+    }
+
     public function activeSponsorships(): HasMany
     {
         return $this->sponsorships()->active();
@@ -199,11 +206,28 @@ class OrphanFamily extends Model
     }
 
     /**
-     * Name the team uses to tell files apart: the mother for a widow's family, otherwise the father.
+     * Name the team uses to tell files apart: the mother for a widow's family, the orphan for an individual file, otherwise the father.
      */
     public function getDisplayNameAttribute(): string
     {
-        return $this->isWidowFamily() && $this->mother_full_name ? $this->mother_full_name : $this->father_full_name;
+        if ($this->isWidowFamily() && $this->mother_full_name) {
+            return $this->mother_full_name;
+        }
+
+        if ($this->type === self::TYPE_ORPHAN) {
+            $this->loadMissing('orphans');
+            $names = $this->orphans
+                ->sortBy('id')
+                ->pluck('full_name')
+                ->filter(fn (mixed $name): bool => is_string($name) && $name !== '')
+                ->implode('، ');
+
+            if ($names !== '') {
+                return $names;
+            }
+        }
+
+        return (string) $this->father_full_name;
     }
 
     /**

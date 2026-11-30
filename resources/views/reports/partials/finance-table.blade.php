@@ -6,6 +6,17 @@
   $showFile = $showFile ?? false;
   $heading = $print ? '' : 'px-3 py-2 text-center align-middle text-theme-xs font-semibold text-gray-500 dark:text-gray-400';
   $cell = $print ? '' : 'px-3 py-3 text-center align-middle text-theme-sm text-gray-600 dark:text-gray-300';
+  $plainAmounts = $plainAmounts ?? false;
+  $showTotals = $showTotals ?? true;
+  $amountLabel = function (int|float|string|null $amount, ?string $currency = null) use ($plainAmounts): string {
+      if ($plainAmounts) {
+          $value = (float) $amount;
+
+          return number_format($value, $value == floor($value) ? 0 : 2);
+      }
+
+      return SponsorshipAmounts::format($amount, (string) $currency);
+  };
 @endphp
 
 @if ($print)
@@ -29,7 +40,7 @@
           @if ($showFile)<td dir="ltr">{{ $row->sponsorship->family->code }}</td>@endif
           @if ($showBeneficiary)<td>{{ $row->sponsorship->beneficiaryName() }}</td>@endif
           @if ($showSponsor)<td>{{ $row->sponsorship->sponsor->name }}</td>@endif
-          <td dir="ltr">{{ SponsorshipAmounts::format($row->amount, $row->currency) }}</td>
+          <td dir="ltr">{{ $amountLabel($row->amount, $row->currency) }}</td>
           <td>{{ $row->notes ?: '—' }}</td>
         </tr>
       @empty
@@ -37,11 +48,11 @@
       @endforelse
     </tbody>
   </table>
-  @if ($totals->isNotEmpty())
+  @if ($showTotals && $totals->isNotEmpty())
     <p class="totals">
       {{ __('sponsors.disbursements.totals') }}:
       @foreach ($totals as $currency => $total)
-        <span dir="ltr">{{ SponsorshipAmounts::format($total, $currency) }}</span>@if (! $loop->last) · @endif
+        <span dir="ltr">{{ $amountLabel($total, $currency) }}</span>@if (! $loop->last) · @endif
       @endforeach
     </p>
   @endif
@@ -67,7 +78,7 @@
             @if ($showFile)<td class="{{ $cell }}" dir="ltr">{{ $row->sponsorship->family->code }}</td>@endif
             @if ($showBeneficiary)<td class="{{ $cell }}">{{ $row->sponsorship->beneficiaryName() }}</td>@endif
             @if ($showSponsor)<td class="{{ $cell }}">{{ $row->sponsorship->sponsor->name }}</td>@endif
-            <td class="{{ $cell }} font-semibold text-gray-800 dark:text-white/90" dir="ltr">{{ SponsorshipAmounts::format($row->amount, $row->currency) }}</td>
+            <td class="{{ $cell }} font-semibold text-gray-800 dark:text-white/90" dir="ltr">{{ $amountLabel($row->amount, $row->currency) }}</td>
             <td class="{{ $cell }}">{{ $row->notes ?: '—' }}</td>
           </tr>
         @empty
@@ -76,11 +87,11 @@
       </tbody>
     </table>
   </div>
-  @if ($totals->isNotEmpty())
+  @if ($showTotals && $totals->isNotEmpty())
     <p class="text-theme-sm font-semibold text-gray-800 dark:text-white/90">
       {{ __('sponsors.disbursements.totals') }}:
       @foreach ($totals as $currency => $total)
-        <span dir="ltr">{{ SponsorshipAmounts::format($total, $currency) }}</span>@if (! $loop->last) · @endif
+        <span dir="ltr">{{ $amountLabel($total, $currency) }}</span>@if (! $loop->last) · @endif
       @endforeach
     </p>
   @endif

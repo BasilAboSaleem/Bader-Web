@@ -265,6 +265,44 @@ class BeneficiaryImportTest extends TestCase
         $this->assertDatabaseCount('beneficiary_families', 0);
     }
 
+    public function test_a_rejected_row_with_a_name_and_id_can_be_exempted_and_saved_with_the_rest(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $file = $this->csv([
+            ['اسم رب الأسرة', 'رقم الهوية', 'نوع الأسرة'],
+            ['سامي يوسف علي حمدان', '400000006', 'أسرة متزوجة'],
+            ['ليلى أحمد حسن النجار', '412345678', 'نوع غير معروف'],
+            ['', '400000014', 'أسرة متزوجة'],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('dashboard.beneficiaries.import.preview'), ['file' => $file])
+            ->assertOk()
+            ->assertSee(__('beneficiaries.import.accept'))
+            ->assertSee(__('palestinian_id.invalid'))
+            ->assertSee(__('beneficiaries.import.missing_name'));
+
+        $preview = session('beneficiary_import');
+        $invalid = collect($preview['reject'])->firstWhere('national_id', '412345678');
+        $missing = collect($preview['reject'])->firstWhere('name', '—');
+        $this->assertTrue($invalid['can_accept']);
+        $this->assertFalse($missing['can_accept']);
+
+        $this->actingAs($admin)
+            ->post(route('dashboard.beneficiaries.import.confirm'), [
+                'token' => $preview['token'],
+                'accept_lines' => [$invalid['line'], $missing['line'], 999],
+            ])
+            ->assertRedirect(route('dashboard.beneficiaries.index'));
+
+        $this->assertDatabaseCount('beneficiary_families', 2);
+
+        $exempted = BeneficiaryFamily::query()->where('national_id', '412345678')->firstOrFail();
+        $this->assertSame('ليلى أحمد حسن النجار', $exempted->head_name);
+        $this->assertNull($exempted->family_type);
+        $this->assertNull(BeneficiaryFamily::query()->where('national_id', '400000014')->first());
+    }
+
     /**
      * @param  list<list<string>>  $rows
      */

@@ -10,6 +10,14 @@
       <p class="mt-1 text-theme-sm text-gray-500 dark:text-gray-400">{{ __('dashboard.module.beneficiaries_desc') }}</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
+    <a href="{{ route('dashboard.beneficiaries.appeals.index') }}"
+      class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+      {{ __('beneficiaries.appeal.list') }}
+    </a>
+    <a href="{{ route('dashboard.beneficiary-reports.index') }}"
+      class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+      {{ __('beneficiary_reports.title') }}
+    </a>
     <a href="{{ route('dashboard.beneficiary-projects.index') }}"
       class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
       {{ __('dashboard.module.beneficiary_projects') }}

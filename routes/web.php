@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Dashboard\BeneficiaryAppealController;
+use App\Http\Controllers\Dashboard\BeneficiaryBenefitReportController;
 use App\Http\Controllers\Dashboard\BeneficiaryFamilyController;
 use App\Http\Controllers\Dashboard\BeneficiaryProjectController;
 use App\Http\Controllers\Dashboard\BeneficiaryProjectReportController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Dashboard\CompletedProjectController;
 use App\Http\Controllers\Dashboard\DonationController;
 use App\Http\Controllers\Dashboard\FacilityController;
 use App\Http\Controllers\Dashboard\FaqController;
+use App\Http\Controllers\Dashboard\FinanceReportGroupController;
 use App\Http\Controllers\Dashboard\HomepageController;
 use App\Http\Controllers\Dashboard\ImpactMetricController;
 use App\Http\Controllers\Dashboard\InboxController;
@@ -223,6 +225,7 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
         Route::get('dashboard/beneficiaries/import/template', [BeneficiaryFamilyController::class, 'importTemplate'])->name('dashboard.beneficiaries.import.template');
         Route::post('dashboard/beneficiaries/import', [BeneficiaryFamilyController::class, 'importPreview'])->name('dashboard.beneficiaries.import.preview');
         Route::post('dashboard/beneficiaries/import/confirm', [BeneficiaryFamilyController::class, 'importCommit'])->name('dashboard.beneficiaries.import.confirm');
+        Route::get('dashboard/beneficiaries/appeals', [BeneficiaryAppealController::class, 'index'])->name('dashboard.beneficiaries.appeals.index');
         Route::get('dashboard/beneficiaries/{beneficiaryFamily}/appeals/create', [BeneficiaryAppealController::class, 'create'])->name('dashboard.beneficiaries.appeals.create');
         Route::post('dashboard/beneficiaries/{beneficiaryFamily}/appeals', [BeneficiaryAppealController::class, 'store'])->name('dashboard.beneficiaries.appeals.store');
         Route::get('dashboard/beneficiaries/{beneficiaryFamily}/appeals/{beneficiaryAppeal}/edit', [BeneficiaryAppealController::class, 'edit'])->name('dashboard.beneficiaries.appeals.edit');
@@ -231,6 +234,9 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
         Route::resource('dashboard/beneficiaries', BeneficiaryFamilyController::class)
             ->names('dashboard.beneficiaries')
             ->parameters(['beneficiaries' => 'beneficiaryFamily']);
+        Route::get('dashboard/beneficiary-reports', [BeneficiaryBenefitReportController::class, 'index'])->name('dashboard.beneficiary-reports.index');
+        Route::get('dashboard/beneficiary-reports/summary.xlsx', [BeneficiaryBenefitReportController::class, 'summary'])->name('dashboard.beneficiary-reports.summary');
+        Route::get('dashboard/beneficiary-reports/detail.xlsx', [BeneficiaryBenefitReportController::class, 'detail'])->name('dashboard.beneficiary-reports.detail');
         Route::post('dashboard/beneficiary-projects/{beneficiaryProject}/close', [BeneficiaryProjectController::class, 'close'])->name('dashboard.beneficiary-projects.close');
         Route::get('dashboard/beneficiary-projects/{beneficiaryProject}/reports/roster', [BeneficiaryProjectReportController::class, 'roster'])->name('dashboard.beneficiary-projects.reports.roster');
         Route::get('dashboard/beneficiary-projects/{beneficiaryProject}/reports/roster.xlsx', [BeneficiaryProjectReportController::class, 'export'])->name('dashboard.beneficiary-projects.reports.roster.export');
@@ -265,6 +271,18 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
         Route::delete('dashboard/disbursements/{disbursement}', [SponsorshipDisbursementController::class, 'destroy'])->name('dashboard.disbursements.destroy');
         Route::post('dashboard/orphans/{orphanFamily}/disbursements/prepaid', [SponsorshipDisbursementController::class, 'storePrepaid'])->name('dashboard.orphans.disbursements.prepaid');
         Route::delete('dashboard/orphans/{orphanFamily}/sponsorship', [OrphanFamilyController::class, 'clearSponsorship'])->name('dashboard.orphans.sponsorship.clear');
+        Route::get('dashboard/reports/finance/groups', [FinanceReportGroupController::class, 'index'])->name('dashboard.reports.finance.groups.index');
+        Route::post('dashboard/reports/finance/groups', [FinanceReportGroupController::class, 'store'])->name('dashboard.reports.finance.groups.store');
+        Route::get('dashboard/reports/finance/groups/{group}', [FinanceReportGroupController::class, 'show'])->name('dashboard.reports.finance.groups.show');
+        Route::put('dashboard/reports/finance/groups/{group}', [FinanceReportGroupController::class, 'update'])->name('dashboard.reports.finance.groups.update');
+        Route::delete('dashboard/reports/finance/groups/{group}', [FinanceReportGroupController::class, 'destroy'])->name('dashboard.reports.finance.groups.destroy');
+        Route::post('dashboard/reports/finance/groups/{group}/families/bulk', [FinanceReportGroupController::class, 'attachMany'])->name('dashboard.reports.finance.groups.families.attach-many');
+        Route::post('dashboard/reports/finance/groups/{group}/families', [FinanceReportGroupController::class, 'attach'])->name('dashboard.reports.finance.groups.families.attach');
+        Route::delete('dashboard/reports/finance/groups/{group}/families', [FinanceReportGroupController::class, 'detachAll'])->name('dashboard.reports.finance.groups.families.detach-all');
+        Route::delete('dashboard/reports/finance/groups/{group}/families/{orphanFamily}', [FinanceReportGroupController::class, 'detach'])->name('dashboard.reports.finance.groups.families.detach');
+        Route::post('dashboard/reports/finance/exclusions', [SponsorshipReportController::class, 'storeExclusion'])->name('dashboard.reports.finance.exclusions.store');
+        Route::delete('dashboard/reports/finance/exclusions/{exclusion}', [SponsorshipReportController::class, 'destroyExclusion'])->name('dashboard.reports.finance.exclusions.destroy');
+        Route::delete('dashboard/reports/finance/month', [SponsorshipReportController::class, 'destroyMonth'])->name('dashboard.reports.finance.month.destroy');
     });
 
     Route::middleware('role:'.implode(',', User::SPONSOR_VIEW_ROLES))->group(function () {

@@ -16,6 +16,8 @@ class BeneficiaryProject extends Model
         'name',
         'drive_url',
         'note',
+        'shared_receipt_note',
+        'needs',
         'started_on',
         'ended_on',
     ];
@@ -28,7 +30,28 @@ class BeneficiaryProject extends Model
         return [
             'started_on' => 'date',
             'ended_on' => 'date',
+            'needs' => 'array',
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function selectedNeeds(): array
+    {
+        return array_values(array_filter(
+            is_array($this->needs) ? $this->needs : [],
+            fn (mixed $need): bool => is_string($need) && in_array($need, BeneficiaryAppeal::NEEDS, true),
+        ));
+    }
+
+    public function needLabel(): string
+    {
+        $separator = app()->getLocale() === 'ar' ? '، ' : ', ';
+
+        return collect($this->selectedNeeds())
+            ->map(fn (string $need): string => __('beneficiaries.appeal.need.'.$need))
+            ->implode($separator);
     }
 
     public function isClosed(): bool

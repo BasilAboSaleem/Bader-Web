@@ -88,12 +88,7 @@ final class BeneficiaryImport
             }
 
             if ($reasons !== []) {
-                $reject[] = [
-                    'line' => $line,
-                    'name' => $data['head_name'] ?: '—',
-                    'national_id' => $nationalId !== '' ? $nationalId : '—',
-                    'reason' => implode('؛ ', $reasons),
-                ];
+                $reject[] = self::rejectedRow($line, $data, $parsed['appeal'], $reasons);
 
                 continue;
             }
@@ -120,12 +115,7 @@ final class BeneficiaryImport
                 && ($byHead->has($wifeId) || $byWife->has($wifeId) || isset($seen[$wifeId]));
 
             if ($byWife->has($nationalId) || $wifeBelongsElsewhere) {
-                $reject[] = [
-                    'line' => $line,
-                    'name' => $data['head_name'],
-                    'national_id' => $nationalId,
-                    'reason' => __('beneficiaries.import.id_belongs_to_another_family'),
-                ];
+                $reject[] = self::rejectedRow($line, $data, $parsed['appeal'], [__('beneficiaries.import.id_belongs_to_another_family')]);
                 unset($seen[$nationalId]);
 
                 continue;
@@ -143,6 +133,65 @@ final class BeneficiaryImport
             'link' => $link,
             'reject' => $reject,
         ];
+    }
+
+    /**
+     * Move rejected rows the staff explicitly exempted into the ready list.
+     * A row can be exempted only when it still has a name and a national ID,
+     * and the ID is not already used by another family or repeated in the file.
+     *
+     * @param  array{create?: list<array<string, mixed>>, link?: list<array<string, mixed>>, reject?: list<array<string, mixed>>}  $preview
+     * @param  array<int, mixed>  $lines
+     * @return array{create: list<array<string, mixed>>, link: list<array<string, mixed>>, reject: list<array<string, mixed>>}
+     */
+    public static function withAcceptedLines(array $preview, array $lines): array
+    {
+        $wanted = [];
+
+        foreach ($lines as $line) {
+            if (is_numeric($line)) {
+                $wanted[(int) $line] = true;
+            }
+        }
+
+        $create = $preview['create'] ?? [];
+        $seen = [];
+
+        foreach ($create as $row) {
+            $id = (string) ($row['data']['national_id'] ?? '');
+
+            if ($id !== '') {
+                $seen[$id] = true;
+            }
+        }
+
+        $reject = [];
+
+        foreach ($preview['reject'] ?? [] as $row) {
+            $id = (string) ($row['data']['national_id'] ?? '');
+            $accept = ($row['can_accept'] ?? false) === true
+                && isset($wanted[(int) ($row['line'] ?? 0)])
+                && $id !== ''
+                && ! isset($seen[$id]);
+
+            if (! $accept) {
+                $reject[] = $row;
+
+                continue;
+            }
+
+            $seen[$id] = true;
+            $create[] = [
+                'line' => $row['line'],
+                'data' => $row['data'],
+                'appeal' => $row['appeal'] ?? null,
+            ];
+        }
+
+        $preview['create'] = $create;
+        $preview['reject'] = $reject;
+
+        return $preview;
     }
 
     /**
@@ -296,6 +345,7 @@ final class BeneficiaryImport
             $reasons[] = __('beneficiaries.import.missing_id');
         } elseif ($nationalId === null) {
             $reasons[] = __('palestinian_id.invalid');
+            $nationalId = self::looseIdentity($cell('national_id'));
         }
 
         if ($cell('wife_national_id') !== '' && $wifeId === null) {
@@ -482,6 +532,69 @@ final class BeneficiaryImport
     }
 
     /**
+     * Digits kept only so a staff exception can still register a row whose
+     * identity failed the Palestinian checksum. Normal rows never use this.
+     */
+    private static function looseIdentity(string $value): ?string
+    {
+        $digits = preg_replace('/\D+/', '', $value) ?? '';
+
+        if ($digits === '') {
+            return null;
+        }
+
+        return mb_substr($digits, 0, 20);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>|null  $appeal
+     * @param  list<string>  $reasons
+     * @return array<string, mixed>
+     */
+    private static function rejectedRow(int $line, array $data, ?array $appeal, array $reasons): array
+    {
+        $name = is_string($data['head_name'] ?? null) ? trim($data['head_name']) : '';
+        $id = is_string($data['national_id'] ?? null) ? $data['national_id'] : '';
+        $blocked = [
+            __('beneficiaries.import.duplicate_in_file'),
+            __('beneficiaries.import.missing_name'),
+            __('beneficiaries.import.missing_id'),
+            __('beneficiaries.import.id_belongs_to_another_family'),
+        ];
+        $appealErrors = [
+            __('beneficiaries.appeal.invalid_date'),
+            __('beneficiaries.appeal.unknown_need'),
+            __('beneficiaries.appeal.unknown_status'),
+            __('beneficiaries.appeal.missing_date'),
+            __('beneficiaries.appeal.missing_need'),
+            __('beneficiaries.appeal.missing_disbursement'),
+            __('beneficiaries.appeal.missing_disbursed_on'),
+            __('beneficiaries.appeal.disbursement_too_long'),
+            __('beneficiaries.appeal.rejection_too_long'),
+            __('beneficiaries.appeal.missing_rejection'),
+        ];
+
+        foreach ($reasons as $reason) {
+            foreach ($appealErrors as $error) {
+                if (str_starts_with($reason, $error)) {
+                    $appeal = null;
+                }
+            }
+        }
+
+        return [
+            'line' => $line,
+            'name' => $name !== '' ? $name : '—',
+            'national_id' => $id !== '' ? $id : '—',
+            'reason' => implode('؛ ', $reasons),
+            'can_accept' => $name !== '' && $id !== '' && array_intersect($reasons, $blocked) === [],
+            'data' => $data,
+            'appeal' => $appeal,
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      * @return list<string>
      */
@@ -543,7 +656,9 @@ final class BeneficiaryImport
     {
         return self::labelMap([
             'شادر' => 'tarp',
+            'شوادر' => 'tarp',
             'خيمة' => 'tent',
+            'خيام' => 'tent',
             'طرد غذائي' => 'food_parcel',
             'طرد صحي' => 'hygiene_parcel',
             'حليب أطفال / حفاضات' => 'baby_supplies',

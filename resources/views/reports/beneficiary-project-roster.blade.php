@@ -24,6 +24,10 @@
         <th>{{ __('beneficiary_projects.note') }}</th>
         <td>{{ $project->note ?: '—' }}</td>
       </tr>
+      <tr>
+        <th>{{ __('beneficiary_projects.needs') }}</th>
+        <td>{{ $project->needLabel() !== '' ? $project->needLabel() : '—' }}</td>
+      </tr>
     </tbody>
   </table>
 

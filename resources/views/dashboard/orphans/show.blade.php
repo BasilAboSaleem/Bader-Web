@@ -21,7 +21,8 @@
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
       <h1 class="flex flex-wrap items-center gap-3 text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">
-        <span dir="ltr">{{ $family->code }}</span>
+        <span>{{ $family->display_name }}</span>
+        <span dir="ltr" class="text-base font-medium text-gray-500">{{ $family->code }}</span>
         <x-dashboard.orphan-status :status="$family->currentStatus()" />
       </h1>
       <nav class="mt-1 flex items-center gap-1.5 text-theme-xs text-gray-500 dark:text-gray-400">

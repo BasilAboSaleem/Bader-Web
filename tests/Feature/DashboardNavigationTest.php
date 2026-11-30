@@ -24,6 +24,8 @@ class DashboardNavigationTest extends TestCase
             'dashboard.orphans.index', 'dashboard.sponsorship-cases.index', 'dashboard.stories.index', 'dashboard.inbox.index', 'dashboard.donations.index',
             'dashboard.beneficiaries.index',
             'dashboard.beneficiary-projects.index',
+            'dashboard.beneficiary-reports.index',
+            'dashboard.beneficiaries.appeals.index',
             'dashboard.settings.edit',
         ] as $route) {
             $response->assertSee('href="'.route($route).'"', false);

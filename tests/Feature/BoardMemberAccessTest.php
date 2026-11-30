@@ -51,11 +51,26 @@ class BoardMemberAccessTest extends TestCase
             ->assertSee(__('sponsors.report.col.widow_name'))
             ->assertSee($family->mother_full_name)
             ->assertSee('411122233')
-            ->assertSee('0599111222');
+            ->assertSee('0599111222')
+            ->assertDontSee('3,420')
+            ->assertSee(__('sponsors.currency.OMR'))
+            ->assertDontSee('USD 200.00');
 
         $this->actingAs($board)->get(route('dashboard.reports.finance.print', ['year' => 2026, 'month' => 9]))
             ->assertOk()
-            ->assertSee(__('brand.name'));
+            ->assertSee(__('brand.name'))
+            ->assertSee('size: A4 portrait', false)
+            ->assertSee('col-name', false)
+            ->assertSee('col-index', false)
+            ->assertSee('finance-one-page', false)
+            ->assertSee('fitFinanceReportToOnePage', false)
+            ->assertSee('height: 280mm', false)
+            ->assertSee(__('sponsors.report.col.paid_on'))
+            ->assertDontSee('3,420')
+            ->assertSee(__('sponsors.currency.OMR'))
+            ->assertDontSee('USD 200.00')
+            ->assertDontSee(__('sponsors.report.col.displacement'))
+            ->assertDontSee('2026/09/25');
 
         $this->actingAs($board)->get(route('dashboard.orphans.create'))->assertForbidden();
         $this->actingAs($board)->get(route('dashboard.orphans.edit', $family))->assertForbidden();

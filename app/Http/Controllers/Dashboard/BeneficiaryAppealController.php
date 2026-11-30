@@ -12,6 +12,49 @@ use Illuminate\View\View;
 
 class BeneficiaryAppealController extends Controller
 {
+    public function index(Request $request): View
+    {
+        $status = (string) $request->query('status', '');
+        $need = (string) $request->query('need', '');
+        $term = trim((string) $request->query('q', ''));
+        $statuses = ['', 'disbursed', 'pending', 'rejected'];
+
+        if (! in_array($status, $statuses, true)) {
+            $status = '';
+        }
+
+        if (! in_array($need, BeneficiaryAppeal::NEEDS, true)) {
+            $need = '';
+        }
+
+        $appeals = BeneficiaryAppeal::query()
+            ->with('family')
+            ->when($status === 'disbursed', fn ($query) => $query->where('status', BeneficiaryAppeal::STATUS_DISBURSED))
+            ->when($status === 'pending', fn ($query) => $query->whereIn('status', [
+                BeneficiaryAppeal::STATUS_WAITING,
+                BeneficiaryAppeal::STATUS_FIELD_RESEARCH,
+            ]))
+            ->when($status === 'rejected', fn ($query) => $query->where('status', BeneficiaryAppeal::STATUS_REJECTED))
+            ->when($need !== '', function ($query) use ($need): void {
+                $query->where(function ($query) use ($need): void {
+                    $query->whereJsonContains('needs', $need)->orWhere('need', $need);
+                });
+            })
+            ->when($term !== '', fn ($query) => $query->whereHas('family', fn ($query) => $query->matching($term)))
+            ->orderByDesc('appealed_on')
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('dashboard.beneficiaries.appeals', [
+            'appeals' => $appeals,
+            'status' => $status,
+            'need' => $need,
+            'term' => $term,
+            'needs' => BeneficiaryAppeal::NEEDS,
+        ]);
+    }
+
     public function create(BeneficiaryFamily $beneficiaryFamily): View
     {
         return view('dashboard.beneficiaries.appeal-form', [

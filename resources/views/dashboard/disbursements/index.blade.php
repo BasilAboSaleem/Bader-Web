@@ -2,10 +2,6 @@
 
 @section('title', __('dashboard.module.disbursements') . ' — ' . __('brand.name'))
 
-@php
-  use App\Support\SponsorshipAmounts;
-@endphp
-
 @section('content')
 <div class="space-y-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
@@ -45,6 +41,8 @@
       'showBeneficiary' => true,
       'showSponsor' => true,
       'showFile' => true,
+      'plainAmounts' => true,
+      'showTotals' => false,
   ])
 
   @foreach ($disbursements as $row)

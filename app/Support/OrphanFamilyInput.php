@@ -173,6 +173,7 @@ final class OrphanFamilyInput
 
     /**
      * Refuse a file when any national ID is repeated in it, or already belongs to another file.
+     * One orphan ID may also exist on a separate individual file and on one widow family.
      * IDs already stored on the file being edited stay valid, including older duplicate files.
      *
      * @param  array<string, mixed>  $validated
@@ -230,10 +231,17 @@ final class OrphanFamilyInput
         }
 
         if ($candidates !== []) {
-            $taken = self::registeredNationalIdDigits(array_values($candidates), $except);
+            $type = (string) ($validated['type'] ?? $except?->type ?? '');
+            $placements = self::nationalIdPlacements(array_values($candidates), $except);
 
             foreach ($candidates as $attribute => $id) {
-                if (isset($taken[PalestinianId::digits($id)])) {
+                $places = $placements[PalestinianId::digits($id)] ?? [];
+
+                if ($attribute === 'mother_national_id' && $except instanceof OrphanFamily && self::motherIdExchangePartner($except, $validated) instanceof OrphanFamily) {
+                    continue;
+                }
+
+                if (self::nationalIdIsBlocked($attribute, $type, $places)) {
                     $errors[$attribute] = __('orphans.national_id_already_registered', ['id' => $id]);
                 }
             }
@@ -242,6 +250,46 @@ final class OrphanFamilyInput
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+    }
+
+    /**
+     * The other widow file when these two files are exchanging mother ID numbers.
+     * Saving one file moves her previous number onto the other file.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public static function motherIdExchangePartner(OrphanFamily $family, array $validated): ?OrphanFamily
+    {
+        if ($family->type !== OrphanFamily::TYPE_WIDOW_FAMILY) {
+            return null;
+        }
+
+        $current = self::storedNationalId($family->mother_national_id);
+        $incoming = self::storedNationalId($validated['mother_national_id'] ?? null);
+
+        if ($current === null || $incoming === null || PalestinianId::digits($current) === PalestinianId::digits($incoming)) {
+            return null;
+        }
+
+        $partners = OrphanFamily::query()
+            ->whereKeyNot($family->id)
+            ->where('type', OrphanFamily::TYPE_WIDOW_FAMILY)
+            ->whereIn('mother_national_id', PalestinianId::lookupKeys($incoming))
+            ->get();
+
+        if ($partners->count() !== 1) {
+            return null;
+        }
+
+        if (self::nationalIdAppearsOutside($incoming, $family, $partners->first())) {
+            return null;
+        }
+
+        if (self::nationalIdAppearsOutside($current, $family)) {
+            return null;
+        }
+
+        return $partners->first();
     }
 
     /**
@@ -383,6 +431,32 @@ final class OrphanFamilyInput
         return $response;
     }
 
+    /**
+     * True when the ID is stored on a file other than the ones taking part in the exchange.
+     */
+    private static function nationalIdAppearsOutside(string $id, OrphanFamily $family, ?OrphanFamily $partner = null): bool
+    {
+        $keys = PalestinianId::lookupKeys($id);
+        $ignored = array_filter([$family->id, $partner?->id]);
+
+        $orphanExists = Orphan::query()
+            ->whereIn('national_id', $keys)
+            ->whereNotIn('orphan_family_id', $ignored)
+            ->exists();
+
+        if ($orphanExists) {
+            return true;
+        }
+
+        return OrphanFamily::query()
+            ->whereNotIn('id', $ignored)
+            ->where(function ($query) use ($keys): void {
+                $query->whereIn('mother_national_id', $keys)
+                    ->orWhereIn('guardian_national_id', $keys);
+            })
+            ->exists();
+    }
+
     private static function storedNationalId(mixed $value): ?string
     {
         if (! is_string($value) || $value === '') {
@@ -416,10 +490,12 @@ final class OrphanFamilyInput
     }
 
     /**
+     * Other files that already store each ID, counted once per file and role.
+     *
      * @param  list<string>  $ids
-     * @return array<string, true>
+     * @return array<string, array{mother: int, guardian: int, orphan: int, widow: int, sole: int}>
      */
-    private static function registeredNationalIdDigits(array $ids, ?OrphanFamily $except): array
+    private static function nationalIdPlacements(array $ids, ?OrphanFamily $except): array
     {
         $lookup = [];
 
@@ -435,23 +511,29 @@ final class OrphanFamilyInput
             return [];
         }
 
-        $taken = [];
-        $remember = function (?string $value) use (&$taken): void {
-            $digits = PalestinianId::digits((string) $value);
-
-            if ($digits !== '') {
-                $taken[$digits] = true;
+        /** @var array<string, array{mother: array<int, true>, guardian: array<int, true>, orphan: array<int, true>, widow: array<int, true>, sole: array<int, true>}> $files */
+        $files = [];
+        $touch = function (string $digits, string $role, int $familyId) use (&$files): void {
+            if ($digits === '') {
+                return;
             }
+
+            $files[$digits][$role][$familyId] = true;
         };
 
-        $orphans = Orphan::query()->whereIn('national_id', $keys);
+        $orphans = Orphan::query()->with('family:id,type')->whereIn('national_id', $keys);
 
         if ($except !== null) {
             $orphans->where('orphan_family_id', '!=', $except->id);
         }
 
-        foreach ($orphans->pluck('national_id') as $value) {
-            $remember($value);
+        foreach ($orphans->get() as $orphan) {
+            $role = match ($orphan->family?->type) {
+                OrphanFamily::TYPE_ORPHAN => 'orphan',
+                OrphanFamily::TYPE_WIDOW_FAMILY => 'widow',
+                default => 'sole',
+            };
+            $touch(PalestinianId::digits((string) $orphan->national_id), $role, (int) $orphan->orphan_family_id);
         }
 
         $families = OrphanFamily::query()->where(function ($query) use ($keys): void {
@@ -463,12 +545,53 @@ final class OrphanFamilyInput
             $families->whereKeyNot($except->id);
         }
 
-        foreach ($families->get(['mother_national_id', 'guardian_national_id']) as $family) {
-            $remember($family->mother_national_id);
-            $remember($family->guardian_national_id);
+        foreach ($families->get(['id', 'mother_national_id', 'guardian_national_id']) as $family) {
+            $touch(PalestinianId::digits((string) $family->mother_national_id), 'mother', $family->id);
+            $touch(PalestinianId::digits((string) $family->guardian_national_id), 'guardian', $family->id);
         }
 
-        return $taken;
+        $placements = [];
+
+        foreach ($files as $digits => $roles) {
+            $placements[$digits] = [
+                'mother' => count($roles['mother'] ?? []),
+                'guardian' => count($roles['guardian'] ?? []),
+                'orphan' => count($roles['orphan'] ?? []),
+                'widow' => count($roles['widow'] ?? []),
+                'sole' => count($roles['sole'] ?? []),
+            ];
+        }
+
+        return $placements;
+    }
+
+    /**
+     * @param  array{mother?: int, guardian?: int, orphan?: int, widow?: int, sole?: int}  $places
+     */
+    private static function nationalIdIsBlocked(string $attribute, string $type, array $places): bool
+    {
+        if (($places['mother'] ?? 0) > 0 || ($places['guardian'] ?? 0) > 0) {
+            return true;
+        }
+
+        $onAnotherOrphan = ($places['orphan'] ?? 0) > 0;
+        $onAnotherWidow = ($places['widow'] ?? 0) > 0;
+        $onAnotherSole = ($places['sole'] ?? 0) > 0;
+        $isChildId = str_starts_with($attribute, 'orphans.');
+
+        if (! $isChildId) {
+            return $onAnotherOrphan || $onAnotherWidow || $onAnotherSole;
+        }
+
+        if ($type === OrphanFamily::TYPE_ORPHAN) {
+            return $onAnotherOrphan || $onAnotherSole || ($places['widow'] ?? 0) > 1;
+        }
+
+        if ($type === OrphanFamily::TYPE_WIDOW_FAMILY) {
+            return $onAnotherWidow || $onAnotherSole || ($places['orphan'] ?? 0) > 1;
+        }
+
+        return $onAnotherOrphan || $onAnotherWidow || $onAnotherSole;
     }
 
     /**

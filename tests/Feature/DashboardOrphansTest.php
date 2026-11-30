@@ -227,6 +227,129 @@ class DashboardOrphansTest extends TestCase
         $this->assertSame(1, OrphanFamily::count());
     }
 
+    public function test_an_orphan_id_can_be_corrected_on_his_individual_file_when_it_is_already_on_his_mothers_file(): void
+    {
+        $admin = User::factory()->create();
+        $widow = OrphanFamily::factory()->approved()->widowFamily()->create([
+            'mother_full_name' => 'جهاد أحمد سلامة البطران',
+            'mother_national_id' => '400000063',
+        ]);
+        Orphan::factory()->for($widow, 'family')->create([
+            'full_name' => 'سامح محمد محمود البطران',
+            'national_id' => '423456789',
+        ]);
+        $individual = OrphanFamily::factory()->approved()->create([
+            'type' => OrphanFamily::TYPE_ORPHAN,
+            'father_full_name' => 'محمد محمود البطران',
+            'father_death_date' => '2024-02-10',
+            'father_death_cause' => 'استشهد في قصف',
+            'contact_name' => 'جهاد أحمد سلامة البطران',
+            'contact_relation' => 'الأم',
+            'contact_phone' => '0592171358',
+        ]);
+        $sameh = Orphan::factory()->for($individual, 'family')->create([
+            'full_name' => 'سامح محمد محمود البطران',
+            'national_id' => '999999999',
+        ]);
+        $individualPayload = [
+            'type' => OrphanFamily::TYPE_ORPHAN,
+            'contact_name' => 'جهاد أحمد سلامة البطران',
+            'contact_relation' => 'الأم',
+            'contact_phone' => '0592171358',
+            'father_full_name' => 'محمد محمود البطران',
+            'father_death_date' => '2024-02-10',
+            'father_death_cause' => 'استشهد في قصف',
+            'orphans' => [[
+                'id' => $sameh->id,
+                'full_name' => 'سامح محمد محمود البطران',
+                'birth_date' => '2015-06-01',
+                'national_id' => '423456789',
+                'education_stage' => 'primary',
+                'health_status' => 'healthy',
+            ]],
+        ];
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.orphans.update', $individual), $individualPayload)
+            ->assertRedirect(route('dashboard.orphans.show', $individual));
+
+        $this->assertSame('423456789', $sameh->refresh()->national_id);
+        $this->assertSame('423456789', $widow->orphans()->sole()->national_id);
+
+        $this->actingAs($admin)->post(route('dashboard.orphans.store'), [
+            ...$individualPayload,
+            'orphans' => [[
+                'full_name' => 'شخص آخر',
+                'birth_date' => '2016-01-01',
+                'national_id' => '423456789',
+                'education_stage' => 'primary',
+                'health_status' => 'healthy',
+            ]],
+        ])->assertSessionHasErrors([
+            'orphans.0.national_id' => __('orphans.national_id_already_registered', ['id' => '423456789']),
+        ]);
+
+        $this->actingAs($admin)->post(route('dashboard.orphans.store'), [
+            'type' => OrphanFamily::TYPE_WIDOW_FAMILY,
+            'father_full_name' => 'أب آخر',
+            'father_death_date' => '2024-02-10',
+            'father_death_cause' => 'استشهد في قصف',
+            'mother_full_name' => 'أم أخرى',
+            'mother_national_id' => '400000014',
+            'mother_birth_date' => '1990-01-01',
+            'mother_residence_area' => 'nuseirat_camp',
+            'mother_neighborhood' => 'بلوك 6',
+            'mother_nearest_landmark' => 'مدرسة العودة',
+            'mother_birth_country' => 'فلسطين',
+            'mother_birth_place' => 'غزة',
+            'mother_nationality' => 'فلسطينية',
+            'mother_phone' => '0598123000',
+            'orphans' => [[
+                'full_name' => 'سامح محمد محمود البطران',
+                'birth_date' => '2015-06-01',
+                'national_id' => '423456789',
+                'education_stage' => 'primary',
+                'health_status' => 'healthy',
+            ]],
+        ])->assertSessionHasErrors([
+            'orphans.0.national_id' => __('orphans.national_id_already_registered', ['id' => '423456789']),
+        ]);
+
+        $this->assertSame(2, OrphanFamily::count());
+    }
+
+    public function test_saving_a_widow_file_exchanges_a_swapped_mother_id_with_the_other_file(): void
+    {
+        $admin = User::factory()->create();
+        $ahlam = OrphanFamily::factory()->approved()->widowFamily()->create([
+            'mother_full_name' => 'أحلام محمود خليل شعبان',
+            'mother_national_id' => '801414590',
+        ]);
+        $waela = OrphanFamily::factory()->approved()->widowFamily()->create([
+            'mother_full_name' => 'وائلة رمضان مرزوق أبو معمر',
+            'mother_national_id' => '801850454',
+        ]);
+        $ahlamChild = Orphan::factory()->for($ahlam, 'family')->create(['national_id' => '400000006']);
+        Orphan::factory()->for($waela, 'family')->create(['national_id' => '400000022']);
+        $sponsorship = Sponsorship::factory()->forMother($ahlam)->create();
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.orphans.update', $ahlam), $this->widowUpdatePayload($ahlam, $ahlamChild, '801850454'))
+            ->assertRedirect(route('dashboard.orphans.show', $ahlam))
+            ->assertSessionHas('status', 'تم الحفظ وتبديل رقم الهوية مع ملف وائلة رمضان مرزوق أبو معمر.');
+
+        $this->assertSame('801850454', $ahlam->refresh()->mother_national_id);
+        $this->assertSame('801414590', $waela->refresh()->mother_national_id);
+        $this->assertTrue($sponsorship->refresh()->isActive());
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.orphans.update', $ahlam), $this->widowUpdatePayload($ahlam, $ahlamChild, '400000022'))
+            ->assertSessionHasErrors('mother_national_id');
+
+        $this->assertSame('801850454', $ahlam->refresh()->mother_national_id);
+        $this->assertSame('801414590', $waela->refresh()->mother_national_id);
+    }
+
     public function test_admin_adds_a_file_manually_then_edits_its_orphans(): void
     {
         Storage::fake('local');
@@ -824,6 +947,17 @@ class DashboardOrphansTest extends TestCase
         ]);
         Orphan::factory()->for($survivor, 'family')->create(['residence_area' => 'rafah']);
 
+        $child = $orphan->orphans()->first();
+        $this->actingAs($admin)
+            ->get(route('dashboard.orphans.index', ['status' => 'approved', 'type' => 'orphan']))
+            ->assertOk()
+            ->assertSee($child->full_name)
+            ->assertDontSee('والد اليتيم للتصفية');
+        $this->actingAs($admin)
+            ->get(route('dashboard.orphans.show', $orphan))
+            ->assertOk()
+            ->assertSee($child->full_name);
+
         $this->actingAs($admin)
             ->get(route('dashboard.orphans.index', ['status' => 'approved', 'type' => 'widow_family']))
             ->assertOk()
@@ -854,5 +988,36 @@ class DashboardOrphansTest extends TestCase
             ->assertOk()
             ->assertSee($widow->mother_full_name)
             ->assertDontSee('والد اليتيم للتصفية');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function widowUpdatePayload(OrphanFamily $family, Orphan $child, string $motherId): array
+    {
+        return [
+            'type' => OrphanFamily::TYPE_WIDOW_FAMILY,
+            'father_full_name' => $family->father_full_name,
+            'father_death_date' => $family->father_death_date->toDateString(),
+            'father_death_cause' => $family->father_death_cause,
+            'mother_full_name' => $family->mother_full_name,
+            'mother_national_id' => $motherId,
+            'mother_birth_date' => $family->mother_birth_date->toDateString(),
+            'mother_residence_area' => $family->mother_residence_area,
+            'mother_neighborhood' => $family->mother_neighborhood,
+            'mother_nearest_landmark' => $family->mother_nearest_landmark,
+            'mother_birth_country' => $family->mother_birth_country,
+            'mother_birth_place' => $family->mother_birth_place,
+            'mother_nationality' => $family->mother_nationality,
+            'mother_phone' => $family->mother_phone,
+            'orphans' => [[
+                'id' => $child->id,
+                'full_name' => $child->full_name,
+                'birth_date' => $child->birth_date->toDateString(),
+                'national_id' => $child->national_id,
+                'education_stage' => $child->education_stage,
+                'health_status' => $child->health_status,
+            ]],
+        ];
     }
 }

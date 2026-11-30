@@ -48,6 +48,8 @@ class DashboardNavigation
         'registry' => [
             'beneficiaries' => 'dashboard.beneficiaries.index',
             'beneficiary_projects' => 'dashboard.beneficiary-projects.index',
+            'beneficiary_reports' => 'dashboard.beneficiary-reports.index',
+            'beneficiary_appeals' => 'dashboard.beneficiaries.appeals.index',
         ],
         'settings' => [
             'site_settings' => 'dashboard.settings.edit',
@@ -131,7 +133,7 @@ class DashboardNavigation
                     continue;
                 }
 
-                if ($module === 'beneficiaries' && ! $user->canManageBeneficiaries()) {
+                if (in_array($module, ['beneficiaries', 'beneficiary_reports', 'beneficiary_appeals'], true) && ! $user->canManageBeneficiaries()) {
                     continue;
                 }
 

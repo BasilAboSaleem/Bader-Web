@@ -69,6 +69,7 @@ class OrphanFamilyController extends Controller
         $families = OrphanFamily::query()
             ->where('review_status', $currentStatus)
             ->tap($constrain)
+            ->with('orphans:id,orphan_family_id,full_name')
             ->withCount(['orphans', 'orphans as sponsored_orphans_count' => fn (Builder $orphans) => $orphans->where('sponsorship_status', OrphanFamily::SPONSORSHIP_SPONSORED)])
             ->latest()
             ->paginate(20)
@@ -156,14 +157,19 @@ class OrphanFamilyController extends Controller
             ->orderByDesc('period_month')
             ->get();
 
+        $disbursements->each(function (SponsorshipDisbursement $row) use ($orphanFamily): void {
+            $row->sponsorship->setRelation('family', $orphanFamily);
+        });
+        $reported = SponsorshipFinanceReport::limitToActivePrepaidWindow($disbursements);
+
         return view('dashboard.orphans.show', [
             'family' => $orphanFamily,
             'duplicates' => $this->duplicateNationalIds($orphanFamily),
             'sponsorName' => SponsorshipFinanceReport::primarySponsorName($orphanFamily),
             'approvedAmounts' => SponsorshipFinanceReport::approvedAmounts($orphanFamily),
-            'monthRows' => SponsorshipFinanceReport::caseMonthRows($disbursements),
+            'monthRows' => SponsorshipFinanceReport::caseMonthRows($reported),
             'disbursements' => $disbursements,
-            'financeTotals' => $disbursements->groupBy('currency')->map->sum(fn ($row): float => (float) $row->amount),
+            'financeTotals' => $reported->groupBy('currency')->map->sum(fn ($row): float => (float) $row->amount),
             'sponsors' => $request->user()->canManageFinance()
                 ? Sponsor::query()->orderBy('name')->get(['id', 'code', 'name', 'preferred_currency'])
                 : null,
@@ -192,14 +198,25 @@ class OrphanFamilyController extends Controller
         OrphanFamilyInput::assertNationalIdsAreUnique($validated, $orphanFamily);
         $this->guardSponsorshipHistory($orphanFamily, $validated);
 
-        DB::transaction(function () use ($request, $validated, $orphanFamily): void {
+        $exchangePartner = OrphanFamilyInput::motherIdExchangePartner($orphanFamily, $validated);
+        $previousMotherId = $orphanFamily->mother_national_id;
+
+        DB::transaction(function () use ($request, $validated, $orphanFamily, $exchangePartner, $previousMotherId): void {
+            if ($exchangePartner instanceof OrphanFamily) {
+                $exchangePartner->update(['mother_national_id' => $previousMotherId]);
+            }
+
             $orphanFamily->update(OrphanFamilyInput::familyAttributes($validated));
             OrphanFamilyInput::syncOrphans($orphanFamily, $validated['orphans']);
             OrphanFamilyInput::storeDocuments($request, $orphanFamily);
         });
 
+        $status = $exchangePartner instanceof OrphanFamily
+            ? __('orphans.mother_id_exchanged', ['name' => $exchangePartner->display_name])
+            : __('dashboard.saved_successfully');
+
         return redirect()->route('dashboard.orphans.show', $orphanFamily)
-            ->with('status', __('dashboard.saved_successfully'));
+            ->with('status', $status);
     }
 
     public function destroy(Request $request, OrphanFamily $orphanFamily): RedirectResponse

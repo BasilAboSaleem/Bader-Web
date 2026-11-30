@@ -14,6 +14,8 @@
 
       return old($field, $current);
   };
+  $selectedNeeds = old('needs', $project->selectedNeeds());
+  $selectedNeeds = is_array($selectedNeeds) ? $selectedNeeds : [];
 @endphp
 
 @section('content')
@@ -61,6 +63,18 @@
       <div class="sm:col-span-2">
         <label for="note" class="{{ $labelClass }}">{{ __('beneficiary_projects.note') }} <span class="text-theme-xs font-normal text-gray-400">{{ __('beneficiaries.optional') }}</span></label>
         <textarea id="note" name="note" rows="3" maxlength="2000" class="{{ $inputClass }} h-auto">{{ $value('note') }}</textarea>
+      </div>
+      <div class="sm:col-span-2">
+        <p class="{{ $labelClass }}">{{ __('beneficiary_projects.needs') }} <span class="text-theme-xs font-normal text-gray-400">{{ __('beneficiaries.optional') }}</span></p>
+        <p class="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">{{ __('beneficiary_projects.needs_hint') }}</p>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          @foreach (\App\Models\BeneficiaryAppeal::NEEDS as $need)
+            <label class="block cursor-pointer">
+              <input type="checkbox" name="needs[]" value="{{ $need }}" @checked(in_array($need, $selectedNeeds, true)) class="peer sr-only">
+              <span class="flex h-11 w-full items-center justify-center rounded-lg border border-gray-200 bg-gray-50 px-3 text-center text-theme-sm font-medium text-gray-700 peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-white peer-focus-visible:ring-3 peer-focus-visible:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:peer-checked:border-brand-500 dark:peer-checked:bg-brand-500 dark:peer-checked:text-white">{{ __('beneficiaries.appeal.need.'.$need) }}</span>
+            </label>
+          @endforeach
+        </div>
       </div>
     </div>
 

@@ -188,11 +188,8 @@ class SponsorshipDisbursementController extends Controller
 
     public function destroy(SponsorshipDisbursement $disbursement): RedirectResponse
     {
-        $year = $disbursement->period_year;
-        $month = $disbursement->period_month;
         $disbursement->delete();
 
-        return redirect()->route('dashboard.disbursements.index', ['year' => $year, 'month' => $month])
-            ->with('status', __('sponsors.disbursements.deleted'));
+        return back()->with('status', __('sponsors.disbursements.deleted'));
     }
 }

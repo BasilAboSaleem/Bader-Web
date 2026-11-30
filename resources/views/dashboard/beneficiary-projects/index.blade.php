@@ -9,11 +9,17 @@
       <h1 class="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">{{ __('dashboard.module.beneficiary_projects') }}</h1>
       <p class="mt-1 text-theme-sm text-gray-500 dark:text-gray-400">{{ __('dashboard.module.beneficiary_projects_desc') }}</p>
     </div>
+    <div class="flex flex-wrap items-center gap-2">
+    <a href="{{ route('dashboard.beneficiary-reports.index') }}"
+      class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+      {{ __('beneficiary_reports.title') }}
+    </a>
     <a href="{{ route('dashboard.beneficiary-projects.create') }}"
       class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 transition">
       <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
       <span>{{ __('beneficiary_projects.add') }}</span>
     </a>
+    </div>
   </div>
 
   @if (session('status'))
@@ -38,6 +44,9 @@
               <td class="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
                 {{ $project->name }}
                 <span class="ms-2 rounded-full px-2 py-0.5 text-theme-xs font-medium {{ $project->isClosed() ? 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300' : 'bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400' }}">{{ $project->isClosed() ? __('beneficiary_projects.status_closed') : __('beneficiary_projects.status_open') }}</span>
+                @if ($project->needLabel() !== '')
+                  <p class="mt-1 text-theme-xs text-gray-500">{{ $project->needLabel() }}</p>
+                @endif
               </td>
               <td class="px-5 py-4 text-theme-sm text-gray-500">@if ($project->started_on)<span dir="ltr">{{ $project->started_on->toDateString() }}</span>@else—@endif</td>
               <td class="px-5 py-4 text-theme-sm text-gray-500">@if ($project->ended_on)<span dir="ltr">{{ $project->ended_on->toDateString() }}</span>@else—@endif</td>

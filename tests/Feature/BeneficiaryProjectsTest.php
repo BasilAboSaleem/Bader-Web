@@ -35,6 +35,50 @@ class BeneficiaryProjectsTest extends TestCase
         $this->assertSame('صور التوزيع', $project->note);
         $this->assertSame('2026-11-01', $project->started_on?->toDateString());
         $this->assertNull($project->ended_on);
+        $this->assertNull($project->needs);
+    }
+
+    public function test_a_project_can_be_given_one_or_more_appeal_types_and_an_unknown_type_is_rejected(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $existing = BeneficiaryProject::factory()->create(['name' => 'توزيع سابق']);
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.beneficiary-projects.update', $existing), [
+                'name' => 'توزيع سابق',
+                'started_on' => '2026-11-01',
+                'needs' => ['tent', 'cash'],
+            ])
+            ->assertRedirect(route('dashboard.beneficiary-projects.show', $existing));
+
+        $existing->refresh();
+        $this->assertSame(['tent', 'cash'], $existing->selectedNeeds());
+        $this->actingAs($admin)
+            ->get(route('dashboard.beneficiary-projects.show', $existing))
+            ->assertOk()
+            ->assertSee(__('beneficiaries.appeal.need.tent'))
+            ->assertSee(__('beneficiaries.appeal.need.cash'));
+
+        $this->actingAs($admin)
+            ->from(route('dashboard.beneficiary-projects.edit', $existing))
+            ->put(route('dashboard.beneficiary-projects.update', $existing), [
+                'name' => 'توزيع سابق',
+                'started_on' => '2026-11-01',
+                'needs' => ['not-a-need'],
+            ])
+            ->assertRedirect(route('dashboard.beneficiary-projects.edit', $existing))
+            ->assertSessionHasErrors('needs.0');
+
+        $this->assertSame(['tent', 'cash'], $existing->refresh()->selectedNeeds());
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.beneficiary-projects.update', $existing), [
+                'name' => 'توزيع سابق',
+                'started_on' => '2026-11-01',
+            ])
+            ->assertRedirect(route('dashboard.beneficiary-projects.show', $existing));
+
+        $this->assertNull($existing->refresh()->needs);
     }
 
     public function test_a_project_requires_a_name_and_the_drive_link_is_optional(): void
@@ -318,6 +362,7 @@ class BeneficiaryProjectsTest extends TestCase
         $this->actingAs($admin)
             ->post(route('dashboard.beneficiary-projects.receipts.confirm', $project), [
                 'received_on' => '2026-11-15',
+                'shared_receipt_note' => 'دفعة التسليم الأولى',
             ])
             ->assertRedirect(route('dashboard.beneficiary-projects.show', $project));
 
@@ -329,6 +374,16 @@ class BeneficiaryProjectsTest extends TestCase
         $this->assertSame('received', $absentPivot->receipt_status);
         $this->assertSame('2026-11-15', $absentPivot->receipt_date->toDateString());
         $this->assertSame('غائبة في الجولة الأولى', $absentPivot->receipt_note);
+        $this->assertSame('دفعة التسليم الأولى', $project->refresh()->shared_receipt_note);
+
+        $this->actingAs($admin)
+            ->post(route('dashboard.beneficiary-projects.receipts.confirm', $project), [
+                'received_on' => '2026-11-16',
+            ])
+            ->assertRedirect(route('dashboard.beneficiary-projects.show', $project));
+
+        $this->assertSame('دفعة التسليم الأولى', $project->refresh()->shared_receipt_note);
+        $this->assertSame('2026-11-16', $project->families()->whereKey($waiting->id)->first()->pivot->receipt_date->toDateString());
         $this->assertSame('أسرة بانتظار التأكيد', $waiting->fresh()->head_name);
         $this->assertSame('waiting', $other->families()->whereKey($waiting->id)->first()->pivot->receipt_status);
     }

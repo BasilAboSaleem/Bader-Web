@@ -212,6 +212,71 @@ class BeneficiaryAppealsTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_the_appeal_list_filters_disbursed_and_pending_appeals_by_type(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $board = User::factory()->create(['role' => User::ROLE_BOARD_MEMBER]);
+        $disbursed = BeneficiaryFamily::factory()->create([
+            'head_name' => 'سامي يوسف علي حمدان',
+            'national_id' => '400000006',
+        ]);
+        $waiting = BeneficiaryFamily::factory()->create([
+            'head_name' => 'أحمد يوسف علي حمدان',
+            'national_id' => '400000014',
+        ]);
+        $research = BeneficiaryFamily::factory()->create([
+            'head_name' => 'ليلى أحمد حسن النجار',
+            'national_id' => '400000022',
+        ]);
+
+        BeneficiaryAppeal::factory()->disbursed()->create([
+            'beneficiary_family_id' => $disbursed->id,
+            'need' => 'tarp',
+            'needs' => ['tarp'],
+            'disbursement' => 'شادرين',
+        ]);
+        BeneficiaryAppeal::factory()->create([
+            'beneficiary_family_id' => $waiting->id,
+            'need' => 'tent',
+            'needs' => ['tent'],
+            'status' => BeneficiaryAppeal::STATUS_WAITING,
+        ]);
+        BeneficiaryAppeal::factory()->create([
+            'beneficiary_family_id' => $research->id,
+            'need' => 'tarp',
+            'needs' => ['tarp', 'cash'],
+            'status' => BeneficiaryAppeal::STATUS_FIELD_RESEARCH,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.beneficiaries.appeals.index'))
+            ->assertOk()
+            ->assertSee('سامي يوسف علي حمدان')
+            ->assertSee('أحمد يوسف علي حمدان')
+            ->assertSee('ليلى أحمد حسن النجار')
+            ->assertSee(__('beneficiaries.appeal.need.tarp'))
+            ->assertSee(__('beneficiaries.appeal.need.cash'));
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.beneficiaries.appeals.index', ['status' => 'disbursed']))
+            ->assertOk()
+            ->assertSee('سامي يوسف علي حمدان')
+            ->assertSee('شادرين')
+            ->assertDontSee('أحمد يوسف علي حمدان')
+            ->assertDontSee('ليلى أحمد حسن النجار');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.beneficiaries.appeals.index', ['status' => 'pending', 'need' => 'tarp']))
+            ->assertOk()
+            ->assertSee('ليلى أحمد حسن النجار')
+            ->assertDontSee('سامي يوسف علي حمدان')
+            ->assertDontSee('أحمد يوسف علي حمدان');
+
+        $this->actingAs($board)
+            ->get(route('dashboard.beneficiaries.appeals.index'))
+            ->assertForbidden();
+    }
+
     public function test_deleting_a_family_removes_its_appeals(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);

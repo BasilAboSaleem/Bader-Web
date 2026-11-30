@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Models\BeneficiaryAppeal;
 use App\Models\BeneficiaryFamily;
 use App\Models\BeneficiaryProject;
 use App\Models\BeneficiaryProjectFamily;
@@ -224,9 +225,17 @@ class BeneficiaryProjectController extends Controller
     {
         $data = $request->validate([
             'received_on' => ['required', 'date'],
+            'shared_receipt_note' => ['nullable', 'string', 'max:2000'],
         ], [], [
             'received_on' => __('beneficiary_projects.receipt_date'),
+            'shared_receipt_note' => __('beneficiary_projects.shared_receipt_note'),
         ]);
+
+        $note = trim((string) ($data['shared_receipt_note'] ?? ''));
+
+        if ($note !== '') {
+            $beneficiaryProject->update(['shared_receipt_note' => $note]);
+        }
 
         $updated = BeneficiaryProjectFamily::query()
             ->where('beneficiary_project_id', $beneficiaryProject->id)
@@ -250,6 +259,8 @@ class BeneficiaryProjectController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'drive_url' => ['nullable', 'url', 'max:500'],
             'note' => ['nullable', 'string', 'max:2000'],
+            'needs' => ['nullable', 'array'],
+            'needs.*' => ['string', 'distinct', Rule::in(BeneficiaryAppeal::NEEDS)],
             'started_on' => ['required', 'date'],
         ];
 
@@ -261,6 +272,8 @@ class BeneficiaryProjectController extends Controller
             'name' => __('beneficiary_projects.name'),
             'drive_url' => __('beneficiary_projects.drive_url'),
             'note' => __('beneficiary_projects.note'),
+            'needs' => __('beneficiary_projects.needs'),
+            'needs.*' => __('beneficiary_projects.needs'),
             'started_on' => __('beneficiary_projects.started_on'),
             'ended_on' => __('beneficiary_projects.ended_on'),
         ]);
@@ -270,6 +283,11 @@ class BeneficiaryProjectController extends Controller
         }
 
         $data['drive_url'] = $data['drive_url'] ?? '';
+        $needs = array_values(array_unique(array_filter(
+            $data['needs'] ?? [],
+            fn (mixed $need): bool => is_string($need) && $need !== '',
+        )));
+        $data['needs'] = $needs === [] ? null : $needs;
 
         return $data;
     }

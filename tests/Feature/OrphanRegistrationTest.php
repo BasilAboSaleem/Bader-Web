@@ -85,6 +85,10 @@ class OrphanRegistrationTest extends TestCase
         ];
 
         $this->post(route('orphan-registration.store'), $childAgain)
+            ->assertRedirect(route('orphan-registration'))
+            ->assertSessionHasNoErrors();
+
+        $this->post(route('orphan-registration.store'), $childAgain)
             ->assertSessionHasErrors([
                 'orphans.0.national_id' => __('orphans.national_id_already_registered', ['id' => '423456789']),
             ]);
@@ -149,7 +153,7 @@ class OrphanRegistrationTest extends TestCase
                 'orphans.1.national_id' => __('orphans.national_id_repeated_in_form', ['id' => '400000022']),
             ]);
 
-        $this->assertSame(1, OrphanFamily::count());
+        $this->assertSame(2, OrphanFamily::count());
     }
 
     public function test_registration_is_refused_without_every_document_or_with_a_file_over_one_megabyte(): void

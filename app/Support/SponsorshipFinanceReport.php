@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\OrphanFamily;
 use App\Models\Sponsorship;
 use App\Models\SponsorshipDisbursement;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -79,18 +80,43 @@ class SponsorshipFinanceReport
      *     currency: string
      * }>
      */
-    public static function monthSpreadsheetRows(Collection $disbursements): Collection
+    /**
+     * Drop prepaid months that sit outside the case's current prepaid window.
+     * Stored rows stay in the database; a corrected start or end date decides which month reports include them.
+     * The family's activeSponsorships relation must already be loaded.
+     *
+     * @param  Collection<int, SponsorshipDisbursement>  $disbursements
+     * @return Collection<int, SponsorshipDisbursement>
+     */
+    public static function limitToActivePrepaidWindow(Collection $disbursements): Collection
     {
         return $disbursements
+            ->filter(function (SponsorshipDisbursement $row): bool {
+                $active = self::activePrepaidCovering($row);
+
+                return $active === null || self::monthIsInsidePrepaid($row, $active);
+            })
+            ->values();
+    }
+
+    public static function monthSpreadsheetRows(Collection $disbursements): Collection
+    {
+        return self::limitToActivePrepaidWindow($disbursements)
             ->groupBy(fn (SponsorshipDisbursement $row): int => (int) $row->sponsorship->orphan_family_id)
             ->map(function (Collection $rows): array {
                 /** @var OrphanFamily $family */
                 $family = $rows->first()->sponsorship->family;
                 $currency = (string) $rows->first()->currency;
 
-                $monthAmount = round((float) $rows->sum(fn (SponsorshipDisbursement $row): float => (float) $row->amount), 2);
+                $recordedAmount = round((float) $rows->sum(fn (SponsorshipDisbursement $row): float => (float) $row->amount), 2);
+                $approved = self::approvedAmounts($family);
+                $monthAmount = $approved->isNotEmpty()
+                    ? round((float) ($approved->get($currency) ?? $approved->first()), 2)
+                    : $recordedAmount;
 
-                $startedAt = $rows
+                $prepaid = self::singleActivePrepaid($rows);
+
+                $startedAt = $prepaid?->started_at ?? $rows
                     ->map(fn (SponsorshipDisbursement $row) => $row->sponsorship->started_at)
                     ->filter()
                     ->sort()
@@ -102,11 +128,7 @@ class SponsorshipFinanceReport
                     ->sort()
                     ->last();
 
-                $sponsorName = $rows
-                    ->map(fn (SponsorshipDisbursement $row): string => (string) $row->sponsorship->sponsor->name)
-                    ->unique()
-                    ->values()
-                    ->implode(' · ');
+                $sponsorName = self::latestSponsorName($family, $rows);
 
                 return [
                     'family' => $family,
@@ -127,10 +149,11 @@ class SponsorshipFinanceReport
                     'started_at' => $startedAt?->format('Y/m/d'),
                     'month_amount' => $monthAmount,
                     'paid_on' => $paidOn?->format('Y/m/d'),
-                    'sponsor_name' => $sponsorName !== '' ? $sponsorName : '—',
-                    'prepaid_until' => $rows->contains(fn (SponsorshipDisbursement $row): bool => $row->sponsorship->isPrepaid())
-                        ? $rows->first(fn (SponsorshipDisbursement $row): bool => $row->sponsorship->isPrepaid())?->sponsorship->planned_ended_at?->format('Y/m/d')
-                        : null,
+                    'sponsor_name' => $sponsorName,
+                    'prepaid_until' => $prepaid?->planned_ended_at?->format('Y/m/d')
+                        ?? ($rows->contains(fn (SponsorshipDisbursement $row): bool => $row->sponsorship->isPrepaid())
+                            ? $rows->first(fn (SponsorshipDisbursement $row): bool => $row->sponsorship->isPrepaid())?->sponsorship->planned_ended_at?->format('Y/m/d')
+                            : null),
                     'currency' => $currency,
                 ];
             })
@@ -141,6 +164,81 @@ class SponsorshipFinanceReport
     /**
      * Primary sponsor name for a case (from active sponsorships).
      */
+    /**
+     * @param  Collection<int, SponsorshipDisbursement>  $rows
+     */
+    /**
+     * The sponsor of the latest active sponsorship. Older mistaken sponsorships stay stored,
+     * but the month report names only the current sponsor.
+     *
+     * @param  Collection<int, SponsorshipDisbursement>  $rows
+     */
+    private static function latestSponsorName(OrphanFamily $family, Collection $rows): string
+    {
+        $active = $family->relationLoaded('activeSponsorships')
+            ? $family->activeSponsorships
+            : collect();
+
+        $latest = $active
+            ->sortBy(fn (Sponsorship $sponsorship): array => [
+                $sponsorship->started_at?->getTimestamp() ?? 0,
+                $sponsorship->id,
+            ])
+            ->last();
+
+        $name = $latest?->sponsor?->name;
+
+        if (! filled($name)) {
+            $fromRows = $rows
+                ->sortBy(fn (SponsorshipDisbursement $row): array => [
+                    $row->sponsorship->started_at?->getTimestamp() ?? 0,
+                    $row->sponsorship->id,
+                ])
+                ->last();
+            $name = $fromRows?->sponsorship->sponsor->name;
+        }
+
+        return filled($name) ? (string) $name : '—';
+    }
+
+    private static function singleActivePrepaid(Collection $rows): ?Sponsorship
+    {
+        $matches = $rows
+            ->map(fn (SponsorshipDisbursement $row): ?Sponsorship => self::activePrepaidCovering($row))
+            ->filter()
+            ->unique(fn (Sponsorship $sponsorship): int => $sponsorship->id)
+            ->values();
+
+        return $matches->count() === 1 ? $matches->first() : null;
+    }
+
+    private static function activePrepaidCovering(SponsorshipDisbursement $row): ?Sponsorship
+    {
+        $sponsorship = $row->sponsorship;
+        $family = $sponsorship->family;
+
+        if (! $family->relationLoaded('activeSponsorships')) {
+            return null;
+        }
+
+        return $family->activeSponsorships->first(function (Sponsorship $active) use ($sponsorship): bool {
+            return $active->isPrepaid()
+                && $active->started_at !== null
+                && $active->planned_ended_at !== null
+                && $active->beneficiary_type === $sponsorship->beneficiary_type
+                && (int) ($active->orphan_id ?? 0) === (int) ($sponsorship->orphan_id ?? 0);
+        });
+    }
+
+    private static function monthIsInsidePrepaid(SponsorshipDisbursement $row, Sponsorship $active): bool
+    {
+        $period = CarbonImmutable::create($row->period_year, $row->period_month, 1)->startOfMonth();
+        $from = CarbonImmutable::parse($active->started_at)->startOfMonth();
+        $until = CarbonImmutable::parse($active->planned_ended_at)->startOfMonth();
+
+        return $period->greaterThanOrEqualTo($from) && $period->lessThanOrEqualTo($until);
+    }
+
     public static function primarySponsorName(OrphanFamily $family): string
     {
         $active = $family->relationLoaded('activeSponsorships')

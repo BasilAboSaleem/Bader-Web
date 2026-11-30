@@ -33,6 +33,9 @@
       <div class="flex flex-wrap items-center gap-2">
         <h1 class="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">{{ $project->name }}</h1>
         <span class="rounded-full px-2.5 py-1 text-theme-xs font-medium {{ $project->isClosed() ? 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300' : 'bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400' }}">{{ $project->isClosed() ? __('beneficiary_projects.status_closed') : __('beneficiary_projects.status_open') }}</span>
+        @foreach ($project->selectedNeeds() as $need)
+          <span class="rounded-full bg-gray-100 px-2.5 py-1 text-theme-xs font-medium text-gray-700 dark:bg-white/10 dark:text-gray-200">{{ __('beneficiaries.appeal.need.'.$need) }}</span>
+        @endforeach
       </div>
       <nav class="mt-1 flex items-center gap-1.5 text-theme-xs text-gray-500 dark:text-gray-400">
         <a href="{{ route('dashboard.beneficiary-projects.index') }}" class="hover:text-brand-500">{{ __('dashboard.module.beneficiary_projects') }}</a>
@@ -135,8 +138,12 @@
           <label for="received_on" class="{{ $labelClass }}">{{ __('beneficiary_projects.receipt_date') }} <span class="text-error-500">*</span></label>
           <input type="date" id="received_on" name="received_on" value="{{ old('received_on') }}" required class="{{ $inputClass }} text-end">
         </div>
+        <div class="w-full sm:min-w-80 sm:flex-1">
+          <label for="shared_receipt_note" class="{{ $labelClass }}">{{ __('beneficiary_projects.shared_receipt_note') }} <span class="text-theme-xs font-normal text-gray-400">{{ __('beneficiaries.optional') }}</span></label>
+          <input type="text" id="shared_receipt_note" name="shared_receipt_note" value="{{ old('shared_receipt_note', $project->shared_receipt_note) }}" maxlength="2000" class="{{ $inputClass }}">
+        </div>
         <button type="submit" class="inline-flex h-11 items-center rounded-lg border border-gray-300 bg-white px-4 text-theme-sm font-medium text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">{{ __('beneficiary_projects.receipt_all') }}</button>
-        <p class="w-full text-theme-xs text-gray-500">{{ __('beneficiary_projects.receipt_all_hint') }}</p>
+        <p class="w-full text-theme-xs text-gray-500">{{ __('beneficiary_projects.shared_receipt_note_hint') }}</p>
       </form>
       </div>
     @endif

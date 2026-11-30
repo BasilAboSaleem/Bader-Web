@@ -14,8 +14,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The only place sponsorships are started, changed or ended. A beneficiary has at most one active sponsorship;
- * any change closes the active row (keeping its history) and opens a new one, and the sponsored flags that the
- * public pages read are kept in step in the same transaction.
+ * any change closes the active row (keeping its history) and opens a new one. A corrected amount is written
+ * through to that beneficiary's recorded sponsorships and payouts, including earlier months. The sponsored
+ * flags that the public pages read are kept in step in the same transaction.
  */
 class SponsorshipManager
 {
@@ -179,6 +180,7 @@ class SponsorshipManager
             && $current->planned_ended_at?->toDateString() === $planned
         ) {
             $orphan?->update(['sponsorship_status' => OrphanFamily::SPONSORSHIP_SPONSORED]);
+            self::alignRecordedAmounts($family, $orphan, $beneficiaryType, $amount);
 
             return;
         }
@@ -204,6 +206,31 @@ class SponsorshipManager
         if ($beneficiaryType === Sponsorship::BENEFICIARY_ORPHAN) {
             $orphan?->update(['sponsorship_status' => OrphanFamily::SPONSORSHIP_SPONSORED]);
         }
+
+        self::alignRecordedAmounts($family, $orphan, $beneficiaryType, $amount);
+    }
+
+    /**
+     * The corrected amount replaces the recorded amount of this beneficiary, including payouts for earlier months.
+     */
+    private static function alignRecordedAmounts(OrphanFamily $family, ?Orphan $orphan, string $beneficiaryType, string $amount): void
+    {
+        $sponsorshipIds = Sponsorship::query()
+            ->where('orphan_family_id', $family->id)
+            ->where('beneficiary_type', $beneficiaryType)
+            ->when(
+                $beneficiaryType === Sponsorship::BENEFICIARY_FAMILY,
+                fn ($query) => $query->whereNull('orphan_id'),
+                fn ($query) => $query->where('orphan_id', $orphan?->id),
+            )
+            ->pluck('id');
+
+        if ($sponsorshipIds->isEmpty()) {
+            return;
+        }
+
+        Sponsorship::query()->whereKey($sponsorshipIds)->update(['monthly_amount' => $amount]);
+        SponsorshipDisbursement::query()->whereIn('sponsorship_id', $sponsorshipIds)->update(['amount' => $amount]);
     }
 
     private static function release(OrphanFamily $family, ?Orphan $orphan, CarbonImmutable $endsAt, User $by): void
