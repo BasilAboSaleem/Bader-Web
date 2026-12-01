@@ -124,7 +124,17 @@
             @endphp
             <tr class="hover:bg-gray-50/50 dark:hover:bg-white/[0.02]">
               <td class="px-5 py-4 text-start align-middle">
-                <a href="{{ route('dashboard.orphans.show', $family) }}" class="text-theme-sm font-medium text-gray-800 hover:text-brand-500 dark:text-white/90">{{ $family->display_name }}</a>
+                @php
+                  $applicantName = $family->type === \App\Models\OrphanFamily::TYPE_ORPHAN ? trim((string) $family->contact_name) : '';
+                  $caseName = $applicantName !== '' ? $applicantName : $family->display_name;
+                  $childNames = $family->type === \App\Models\OrphanFamily::TYPE_ORPHAN
+                    ? $family->orphans->sortBy('id')->pluck('full_name')->filter(fn (mixed $name): bool => is_string($name) && $name !== '')->implode('، ')
+                    : '';
+                @endphp
+                <a href="{{ route('dashboard.orphans.show', $family) }}" class="text-theme-sm font-medium text-gray-800 hover:text-brand-500 dark:text-white/90">{{ $caseName }}</a>
+                @if ($childNames !== '' && $childNames !== $caseName)
+                  <p class="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">{{ $childNames }}</p>
+                @endif
                 <p class="mt-1 font-mono text-theme-xs text-gray-500 dark:text-gray-400" dir="ltr">{{ $family->code }}</p>
               </td>
               <td class="px-5 py-4 text-start align-middle">

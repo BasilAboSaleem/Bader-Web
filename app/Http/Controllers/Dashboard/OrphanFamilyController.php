@@ -49,6 +49,7 @@ class OrphanFamilyController extends Controller
                     $query->where('code', 'like', "%{$search}%")
                         ->orWhere('father_full_name', 'like', "%{$search}%")
                         ->orWhere('mother_full_name', 'like', "%{$search}%")
+                        ->orWhere('contact_name', 'like', "%{$search}%")
                         ->orWhere('mother_national_id', $search)
                         ->orWhereHas('orphans', fn (Builder $orphans) => $orphans->where('full_name', 'like', "%{$search}%")->orWhere('national_id', $search));
                 }));

@@ -938,6 +938,7 @@ class DashboardOrphansTest extends TestCase
         Orphan::factory()->for($widow, 'family')->count(2)->create();
         $orphan = OrphanFamily::factory()->approved()->create([
             'father_full_name' => 'والد اليتيم للتصفية',
+            'contact_name' => 'مقدم طلب اليتيم للتصفية',
         ]);
         Orphan::factory()->for($orphan, 'family')->create();
         $survivor = OrphanFamily::factory()->approved()->create([
@@ -951,8 +952,20 @@ class DashboardOrphansTest extends TestCase
         $this->actingAs($admin)
             ->get(route('dashboard.orphans.index', ['status' => 'approved', 'type' => 'orphan']))
             ->assertOk()
+            ->assertSee('مقدم طلب اليتيم للتصفية')
             ->assertSee($child->full_name)
             ->assertDontSee('والد اليتيم للتصفية');
+        $this->actingAs($admin)
+            ->get(route('dashboard.orphans.index', ['status' => 'approved', 'q' => 'مقدم طلب اليتيم']))
+            ->assertOk()
+            ->assertSee('مقدم طلب اليتيم للتصفية')
+            ->assertSee($child->full_name)
+            ->assertDontSee($widow->mother_full_name);
+        $this->actingAs($admin)
+            ->get(route('dashboard.orphans.index', ['status' => 'approved', 'q' => $child->full_name]))
+            ->assertOk()
+            ->assertSee('مقدم طلب اليتيم للتصفية')
+            ->assertSee($child->full_name);
         $this->actingAs($admin)
             ->get(route('dashboard.orphans.show', $orphan))
             ->assertOk()

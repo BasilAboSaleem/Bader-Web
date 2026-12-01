@@ -199,6 +199,7 @@ class SponsorshipManager
             'currency' => $terms['currency'],
             'started_at' => $terms['started_at'],
             'renewal_type' => $terms['renewal_type'],
+            'count_first_month' => $terms['renewal_type'] === Sponsorship::RENEWAL_PREPAID,
             'planned_ended_at' => $planned,
             'created_by' => $by->id,
         ]);

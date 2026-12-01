@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Support\OverridableTranslationLoader;
+use App\Support\PrepaidSponsorshipNotices;
 use App\Support\PublicNavigation;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Translation\Loader;
@@ -29,6 +31,15 @@ class AppServiceProvider extends ServiceProvider
     {
         View::composer(['partials.site-header', 'partials.site-footer'], function ($view): void {
             $view->with('navMenus', PublicNavigation::menus());
+        });
+
+        View::composer('layouts.dashboard', function ($view): void {
+            $user = auth()->user();
+            $count = $user instanceof User && $user->canManageFinance()
+                ? PrepaidSponsorshipNotices::sync()
+                : 0;
+
+            $view->with('prepaidNoticeCount', $count);
         });
 
         foreach (PublicNavigation::MENU_SOURCES as $model) {

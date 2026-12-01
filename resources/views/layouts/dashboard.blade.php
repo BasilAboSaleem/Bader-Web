@@ -280,6 +280,20 @@
             </button>
 
             {{-- Notification Bell --}}
+            @if (auth()->user()?->canManageFinance())
+            <a
+              href="{{ route('dashboard.sponsorship-notices.index') }}"
+              title="{{ __('sponsorships.notices.bell') }}"
+              class="relative flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 shadow-theme-xs hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 transition"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/>
+              </svg>
+              @if (($prepaidNoticeCount ?? 0) > 0)
+                <span class="absolute -end-1 -top-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-error-500 px-1 text-[10px] font-medium text-white">{{ $prepaidNoticeCount > 9 ? '9+' : $prepaidNoticeCount }}</span>
+              @endif
+            </a>
+            @else
             <button
               type="button"
               class="relative flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 shadow-theme-xs hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 transition"
@@ -289,6 +303,7 @@
               </svg>
               <span class="absolute end-0 top-0 z-10 flex h-2 w-2 items-center justify-center rounded-full bg-error-500 text-[9px] font-medium text-white"></span>
             </button>
+            @endif
 
           </div>
 

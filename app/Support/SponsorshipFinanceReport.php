@@ -77,6 +77,7 @@ class SponsorshipFinanceReport
      *     paid_on: ?string,
      *     sponsor_name: string,
      *     prepaid_until: ?string,
+     *     count_in_total: bool,
      *     currency: string
      * }>
      */
@@ -101,9 +102,12 @@ class SponsorshipFinanceReport
 
     public static function monthSpreadsheetRows(Collection $disbursements): Collection
     {
-        return self::limitToActivePrepaidWindow($disbursements)
+        $windowed = self::limitToActivePrepaidWindow($disbursements);
+        $firstMonths = self::firstPrepaidMonths($windowed);
+
+        return $windowed
             ->groupBy(fn (SponsorshipDisbursement $row): int => (int) $row->sponsorship->orphan_family_id)
-            ->map(function (Collection $rows): array {
+            ->map(function (Collection $rows) use ($firstMonths): array {
                 /** @var OrphanFamily $family */
                 $family = $rows->first()->sponsorship->family;
                 $currency = (string) $rows->first()->currency;
@@ -115,6 +119,13 @@ class SponsorshipFinanceReport
                     : $recordedAmount;
 
                 $prepaid = self::singleActivePrepaid($rows);
+                $prepaidSponsorship = $prepaid
+                    ?? $rows->first(fn (SponsorshipDisbursement $row): bool => $row->sponsorship->isPrepaid())?->sponsorship;
+                /** @var SponsorshipDisbursement $firstRow */
+                $firstRow = $rows->first();
+                $periodKey = sprintf('%04d-%02d', (int) $firstRow->period_year, (int) $firstRow->period_month);
+                $countsInTotal = ! ($prepaidSponsorship?->isPrepaid() ?? false)
+                    || ((bool) $prepaidSponsorship->count_first_month && ($firstMonths[$prepaidSponsorship->id] ?? null) === $periodKey);
 
                 $startedAt = $prepaid?->started_at ?? $rows
                     ->map(fn (SponsorshipDisbursement $row) => $row->sponsorship->started_at)
@@ -150,10 +161,10 @@ class SponsorshipFinanceReport
                     'month_amount' => $monthAmount,
                     'paid_on' => $paidOn?->format('Y/m/d'),
                     'sponsor_name' => $sponsorName,
-                    'prepaid_until' => $prepaid?->planned_ended_at?->format('Y/m/d')
-                        ?? ($rows->contains(fn (SponsorshipDisbursement $row): bool => $row->sponsorship->isPrepaid())
-                            ? $rows->first(fn (SponsorshipDisbursement $row): bool => $row->sponsorship->isPrepaid())?->sponsorship->planned_ended_at?->format('Y/m/d')
-                            : null),
+                    'prepaid_until' => $prepaidSponsorship?->isPrepaid()
+                        ? $prepaidSponsorship->planned_ended_at?->format('Y/m/d')
+                        : null,
+                    'count_in_total' => $countsInTotal,
                     'currency' => $currency,
                 ];
             })
@@ -199,6 +210,39 @@ class SponsorshipFinanceReport
         }
 
         return filled($name) ? (string) $name : '—';
+    }
+
+    /**
+     * Earliest recorded disbursement month for prepaid sponsorships that count once.
+     *
+     * @param  Collection<int, SponsorshipDisbursement>  $disbursements
+     * @return array<int, string>
+     */
+    private static function firstPrepaidMonths(Collection $disbursements): array
+    {
+        $ids = [];
+
+        foreach ($disbursements as $row) {
+            $active = self::activePrepaidCovering($row);
+            $sponsorship = $active ?? ($row->sponsorship->isPrepaid() ? $row->sponsorship : null);
+
+            if ($sponsorship?->count_first_month) {
+                $ids[$sponsorship->id] = true;
+            }
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return SponsorshipDisbursement::query()
+            ->whereIn('sponsorship_id', array_keys($ids))
+            ->select('sponsorship_id')
+            ->selectRaw('MIN((period_year * 100) + period_month) as period_key')
+            ->groupBy('sponsorship_id')
+            ->pluck('period_key', 'sponsorship_id')
+            ->map(fn (mixed $key): string => sprintf('%04d-%02d', intdiv((int) $key, 100), (int) $key % 100))
+            ->all();
     }
 
     private static function singleActivePrepaid(Collection $rows): ?Sponsorship

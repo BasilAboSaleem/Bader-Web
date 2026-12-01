@@ -26,6 +26,7 @@ use App\Http\Controllers\Dashboard\SponsorController;
 use App\Http\Controllers\Dashboard\SponsorRequestController;
 use App\Http\Controllers\Dashboard\SponsorshipCaseController;
 use App\Http\Controllers\Dashboard\SponsorshipDisbursementController;
+use App\Http\Controllers\Dashboard\SponsorshipNoticeController;
 use App\Http\Controllers\Dashboard\SponsorshipReportController;
 use App\Http\Controllers\Dashboard\SponsorSponsorshipController;
 use App\Http\Controllers\Dashboard\StoryController;
@@ -257,6 +258,8 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
     });
 
     Route::middleware('role:'.implode(',', User::FINANCE_ROLES))->group(function () {
+        Route::get('dashboard/sponsorship-notices', [SponsorshipNoticeController::class, 'index'])->name('dashboard.sponsorship-notices.index');
+        Route::patch('dashboard/sponsorship-notices/{notice}', [SponsorshipNoticeController::class, 'read'])->name('dashboard.sponsorship-notices.read');
         Route::resource('dashboard/sponsors', SponsorController::class)->names('dashboard.sponsors')->except(['index', 'show']);
         Route::get('dashboard/sponsors/{sponsor}/sponsorships/{sponsorship}/edit', [SponsorSponsorshipController::class, 'edit'])->scopeBindings()->name('dashboard.sponsors.sponsorships.edit');
         Route::put('dashboard/sponsors/{sponsor}/sponsorships/{sponsorship}', [SponsorSponsorshipController::class, 'update'])->scopeBindings()->name('dashboard.sponsors.sponsorships.update');

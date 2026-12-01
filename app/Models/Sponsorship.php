@@ -43,6 +43,7 @@ class Sponsorship extends Model
         'currency',
         'started_at',
         'renewal_type',
+        'count_first_month',
         'planned_ended_at',
         'ended_at',
         'created_by',
@@ -56,6 +57,7 @@ class Sponsorship extends Model
     {
         return [
             'monthly_amount' => 'decimal:2',
+            'count_first_month' => 'boolean',
             'started_at' => 'date',
             'planned_ended_at' => 'date',
             'ended_at' => 'date',

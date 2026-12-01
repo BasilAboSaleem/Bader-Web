@@ -13,6 +13,10 @@
   $audience = $audience ?? null;
   $groupId = $groupId ?? null;
   $reportTotal = round((float) $rows->sum(function (array $row): float {
+      if (array_key_exists('count_in_total', $row)) {
+          return $row['count_in_total'] ? (float) $row['month_amount'] : 0;
+      }
+
       if (filled($row['prepaid_until'] ?? null)) {
           return 0;
       }
