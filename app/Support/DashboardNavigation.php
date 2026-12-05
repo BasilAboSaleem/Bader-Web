@@ -17,6 +17,20 @@ class DashboardNavigation
      * @var array<string, array<string, string>>
      */
     private const GROUPS = [
+        'website' => [
+            'homepage' => 'dashboard.homepage.edit',
+            'pages' => 'dashboard.pages.edit',
+            'site_texts' => 'dashboard.site-texts.edit',
+            'faqs' => 'dashboard.faqs.index',
+            'impact' => 'dashboard.impact.index',
+            'media' => 'dashboard.media.index',
+            'programs' => 'dashboard.programs.index',
+            'completed_projects' => 'dashboard.completed-projects.index',
+            'campaigns' => 'dashboard.campaigns.index',
+            'facilities' => 'dashboard.facilities.index',
+            'regions' => 'dashboard.regions.index',
+            'stories' => 'dashboard.stories.index',
+        ],
         'sponsorship' => [
             'orphans' => 'dashboard.orphans.index',
             'sponsors' => 'dashboard.sponsors.index',
@@ -25,31 +39,22 @@ class DashboardNavigation
             'finance_reports' => 'dashboard.reports.finance',
             'sponsorship_cases' => 'dashboard.sponsorship-cases.index',
         ],
-        'website' => [
-            'homepage' => 'dashboard.homepage.edit',
-            'pages' => 'dashboard.pages.edit',
-            'site_texts' => 'dashboard.site-texts.edit',
-            'faqs' => 'dashboard.faqs.index',
-            'impact' => 'dashboard.impact.index',
-            'media' => 'dashboard.media.index',
-        ],
-        'projects' => [
-            'programs' => 'dashboard.programs.index',
-            'completed_projects' => 'dashboard.completed-projects.index',
-            'campaigns' => 'dashboard.campaigns.index',
-            'facilities' => 'dashboard.facilities.index',
-            'regions' => 'dashboard.regions.index',
-            'stories' => 'dashboard.stories.index',
-        ],
-        'operations' => [
-            'inbox' => 'dashboard.inbox.index',
-            'donations' => 'dashboard.donations.index',
+        'warehouse' => [
+            'warehouse_items' => 'dashboard.warehouse-items.index',
+            'warehouse_receipts' => 'dashboard.warehouse-receipts.index',
+            'warehouse_issues' => 'dashboard.warehouse-issues.index',
+            'warehouse_reversals' => 'dashboard.warehouse-reversals.index',
+            'warehouse_reports' => 'dashboard.warehouse-reports.index',
         ],
         'registry' => [
             'beneficiaries' => 'dashboard.beneficiaries.index',
             'beneficiary_projects' => 'dashboard.beneficiary-projects.index',
             'beneficiary_reports' => 'dashboard.beneficiary-reports.index',
             'beneficiary_appeals' => 'dashboard.beneficiaries.appeals.index',
+        ],
+        'operations' => [
+            'inbox' => 'dashboard.inbox.index',
+            'donations' => 'dashboard.donations.index',
         ],
         'settings' => [
             'site_settings' => 'dashboard.settings.edit',
@@ -134,6 +139,10 @@ class DashboardNavigation
                 }
 
                 if (in_array($module, ['beneficiaries', 'beneficiary_reports', 'beneficiary_appeals'], true) && ! $user->canManageBeneficiaries()) {
+                    continue;
+                }
+
+                if (in_array($module, ['warehouse_items', 'warehouse_receipts', 'warehouse_issues', 'warehouse_reversals', 'warehouse_reports'], true) && ! $user->canManageWarehouse()) {
                     continue;
                 }
 

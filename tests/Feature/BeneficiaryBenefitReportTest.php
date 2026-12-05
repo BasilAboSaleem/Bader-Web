@@ -165,9 +165,23 @@ class BeneficiaryBenefitReportTest extends TestCase
 
         $path = tempnam(sys_get_temp_dir(), 'benefit').'.xlsx';
         file_put_contents($path, $export->getContent());
+        $this->assertStyledSheet($path);
         $rows = SimpleSpreadsheet::readXlsx($path);
         @unlink($path);
 
         return $rows;
+    }
+
+    private function assertStyledSheet(string $path): void
+    {
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $styles = (string) $zip->getFromName('xl/styles.xml');
+        $zip->close();
+
+        $this->assertStringContainsString('rightToLeft="1"', $sheet);
+        $this->assertStringContainsString('FF1F4E78', $styles);
+        $this->assertStringContainsString('FFF2F5F9', $styles);
     }
 }

@@ -26,6 +26,11 @@ class DashboardNavigationTest extends TestCase
             'dashboard.beneficiary-projects.index',
             'dashboard.beneficiary-reports.index',
             'dashboard.beneficiaries.appeals.index',
+            'dashboard.warehouse-items.index',
+            'dashboard.warehouse-receipts.index',
+            'dashboard.warehouse-issues.index',
+            'dashboard.warehouse-reversals.index',
+            'dashboard.warehouse-reports.index',
             'dashboard.settings.edit',
         ] as $route) {
             $response->assertSee('href="'.route($route).'"', false);
@@ -34,7 +39,9 @@ class DashboardNavigationTest extends TestCase
         $response->assertDontSee('href="'.route('dashboard.users.index').'"', false);
         $response->assertSee(__('dashboard.nav_group.sponsorship'));
         $response->assertSee(__('dashboard.nav_group.website'));
-        $response->assertSee(__('dashboard.nav_group.projects'));
+        $response->assertSee(__('dashboard.nav_group.warehouse'));
+        $response->assertSee(__('dashboard.nav_group.registry'));
+        $response->assertDontSee(__('dashboard.nav_group.projects'));
         $response->assertDontSee('<details class="group/nav rounded-xl" open>', false);
     }
 
@@ -48,7 +55,7 @@ class DashboardNavigationTest extends TestCase
             ->assertSee('href="'.route('dashboard.users.index').'"', false)
             ->assertSeeInOrder([
                 '<details class="group/nav rounded-xl" open>',
-                __('dashboard.nav_group.projects'),
+                __('dashboard.nav_group.website'),
             ], false);
     }
 

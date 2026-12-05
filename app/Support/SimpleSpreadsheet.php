@@ -15,10 +15,10 @@ final class SimpleSpreadsheet
      * @param  list<string>  $headers
      * @param  list<list<string>>  $rows
      */
-    public static function xlsxBytes(array $headers, array $rows, string $sheetName = 'orphans'): string
+    public static function xlsxBytes(array $headers, array $rows, string $sheetName = 'orphans', bool $styled = false): string
     {
         $sheetRows = array_merge([$headers], $rows);
-        $sheetXml = self::sheetXml($sheetRows);
+        $sheetXml = $styled ? self::styledSheetXml($headers, $rows) : self::sheetXml($sheetRows);
         $tmp = tempnam(sys_get_temp_dir(), 'xlsx');
 
         if ($tmp === false) {
@@ -32,15 +32,7 @@ final class SimpleSpreadsheet
             throw new RuntimeException('Could not build the Excel file.');
         }
 
-        $zip->addFromString('[Content_Types].xml', <<<'XML'
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-</Types>
-XML);
+        $zip->addFromString('[Content_Types].xml', self::contentTypes($styled));
         $zip->addFromString('_rels/.rels', <<<'XML'
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -51,12 +43,10 @@ XML);
             .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             .'<sheets><sheet name="'.self::sheetName($sheetName).'" sheetId="1" r:id="rId1"/></sheets>'
             .'</workbook>');
-        $zip->addFromString('xl/_rels/workbook.xml.rels', <<<'XML'
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-</Relationships>
-XML);
+        $zip->addFromString('xl/_rels/workbook.xml.rels', self::workbookRels($styled));
+        if ($styled) {
+            $zip->addFromString('xl/styles.xml', self::stylesXml());
+        }
         $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
         $zip->close();
 
@@ -174,6 +164,160 @@ XML);
         $name = $name === '' ? 'Sheet' : mb_substr($name, 0, 31);
 
         return htmlspecialchars($name, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    private static function contentTypes(bool $styled): string
+    {
+        $styles = $styled
+            ? '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+            : '';
+
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            .'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            .$styles
+            .'</Types>';
+    }
+
+    private static function workbookRels(bool $styled): string
+    {
+        $styles = $styled
+            ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            : '';
+
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            .$styles
+            .'</Relationships>';
+    }
+
+    private static function stylesXml(): string
+    {
+        return <<<'XML'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="@"/></numFmts>
+  <fonts count="2">
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><sz val="11"/><color rgb="FF171D1E"/><name val="Calibri"/></font>
+  </fonts>
+  <fills count="5">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF2F5F9"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill>
+  </fills>
+  <borders count="3">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFD0D7DE"/></left>
+      <right style="thin"><color rgb="FFD0D7DE"/></right>
+      <top style="medium"><color rgb="FF1F4E78"/></top>
+      <bottom style="medium"><color rgb="FF1F4E78"/></bottom>
+    </border>
+    <border>
+      <left style="thin"><color rgb="FFD0D7DE"/></left>
+      <right style="thin"><color rgb="FFD0D7DE"/></right>
+      <top style="thin"><color rgb="FFD0D7DE"/></top>
+      <bottom style="thin"><color rgb="FFD0D7DE"/></bottom>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="6">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="0" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="3" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="4" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="3" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>
+XML;
+    }
+
+    /**
+     * @param  list<string>  $headers
+     * @param  list<list<string>>  $rows
+     */
+    private static function styledSheetXml(array $headers, array $rows): string
+    {
+        $sheetRows = array_merge([$headers], $rows);
+        $columnCount = 0;
+
+        foreach ($sheetRows as $row) {
+            $columnCount = max($columnCount, count($row));
+        }
+
+        $columnCount = max($columnCount, 1);
+        $lastRow = max(count($sheetRows), 1);
+        $lastColumn = self::columnLetter($columnCount - 1);
+        $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<sheetViews><sheetView rightToLeft="1" workbookViewId="0">'
+            .'<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>'
+            .'</sheetView></sheetViews>'
+            .'<sheetFormatPr defaultRowHeight="22"/>'
+            .'<cols>';
+
+        for ($column = 0; $column < $columnCount; $column++) {
+            $width = self::columnWidth($sheetRows, $column);
+            $xml .= '<col min="'.($column + 1).'" max="'.($column + 1).'" width="'.$width.'" customWidth="1"/>';
+        }
+
+        $xml .= '</cols><sheetData>';
+
+        foreach ($sheetRows as $rowIndex => $row) {
+            $r = $rowIndex + 1;
+            $height = $rowIndex === 0 ? 28 : 22;
+            $xml .= '<row r="'.$r.'" ht="'.$height.'" customHeight="1">';
+
+            for ($column = 0; $column < $columnCount; $column++) {
+                $value = (string) ($row[$column] ?? '');
+                $ref = self::columnLetter($column).$r;
+                $style = self::cellStyle($rowIndex, $value);
+                $text = htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+                $xml .= '<c r="'.$ref.'" s="'.$style.'" t="inlineStr"><is><t xml:space="preserve">'.$text.'</t></is></c>';
+            }
+
+            $xml .= '</row>';
+        }
+
+        return $xml.'</sheetData><autoFilter ref="A1:'.$lastColumn.$lastRow.'"/></worksheet>';
+    }
+
+    /**
+     * @param  list<list<string>>  $rows
+     */
+    private static function columnWidth(array $rows, int $column): string
+    {
+        $longest = 8;
+
+        foreach ($rows as $row) {
+            $longest = max($longest, mb_strlen((string) ($row[$column] ?? '')));
+        }
+
+        return (string) min(42, max(14, $longest + 4));
+    }
+
+    private static function cellStyle(int $rowIndex, string $value): int
+    {
+        if ($rowIndex === 0) {
+            return 1;
+        }
+
+        $tinted = $rowIndex % 2 === 1;
+        $centered = preg_match('/^\d+$/u', trim($value)) === 1;
+
+        if ($centered) {
+            return $tinted ? 4 : 5;
+        }
+
+        return $tinted ? 2 : 3;
     }
 
     /**

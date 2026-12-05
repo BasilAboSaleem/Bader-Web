@@ -31,6 +31,11 @@ use App\Http\Controllers\Dashboard\SponsorshipReportController;
 use App\Http\Controllers\Dashboard\SponsorSponsorshipController;
 use App\Http\Controllers\Dashboard\StoryController;
 use App\Http\Controllers\Dashboard\UserController;
+use App\Http\Controllers\Dashboard\WarehouseIssueController;
+use App\Http\Controllers\Dashboard\WarehouseItemController;
+use App\Http\Controllers\Dashboard\WarehouseReceiptController;
+use App\Http\Controllers\Dashboard\WarehouseReportController;
+use App\Http\Controllers\Dashboard\WarehouseReversalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DonationPaymentController;
 use App\Http\Controllers\HomeController;
@@ -250,6 +255,33 @@ Route::middleware(['auth', 'role:'.implode(',', User::STAFF_ROLES), WarmUploaded
         Route::resource('dashboard/beneficiary-projects', BeneficiaryProjectController::class)
             ->names('dashboard.beneficiary-projects')
             ->parameters(['beneficiary-projects' => 'beneficiaryProject']);
+    });
+
+    Route::middleware('role:'.implode(',', User::WAREHOUSE_ROLES))->group(function () {
+        Route::patch('dashboard/warehouse-items/{warehouseItem}/deactivate', [WarehouseItemController::class, 'deactivate'])->name('dashboard.warehouse-items.deactivate');
+        Route::patch('dashboard/warehouse-items/{warehouseItem}/activate', [WarehouseItemController::class, 'activate'])->name('dashboard.warehouse-items.activate');
+        Route::resource('dashboard/warehouse-items', WarehouseItemController::class)
+            ->names('dashboard.warehouse-items')
+            ->parameters(['warehouse-items' => 'warehouseItem'])
+            ->except(['destroy']);
+        Route::get('dashboard/warehouse-receipts/{warehouseReceipt}/reverse', [WarehouseReversalController::class, 'createForReceipt'])->name('dashboard.warehouse-receipts.reverse');
+        Route::post('dashboard/warehouse-receipts/{warehouseReceipt}/reverse', [WarehouseReversalController::class, 'storeForReceipt'])->name('dashboard.warehouse-receipts.reverse.store');
+        Route::resource('dashboard/warehouse-receipts', WarehouseReceiptController::class)
+            ->names('dashboard.warehouse-receipts')
+            ->parameters(['warehouse-receipts' => 'warehouseReceipt'])
+            ->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+        Route::get('dashboard/warehouse-issues/{warehouseIssue}/roster', [WarehouseIssueController::class, 'roster'])->name('dashboard.warehouse-issues.roster');
+        Route::get('dashboard/warehouse-issues/{warehouseIssue}/reverse', [WarehouseReversalController::class, 'createForIssue'])->name('dashboard.warehouse-issues.reverse');
+        Route::post('dashboard/warehouse-issues/{warehouseIssue}/reverse', [WarehouseReversalController::class, 'storeForIssue'])->name('dashboard.warehouse-issues.reverse.store');
+        Route::resource('dashboard/warehouse-issues', WarehouseIssueController::class)
+            ->names('dashboard.warehouse-issues')
+            ->parameters(['warehouse-issues' => 'warehouseIssue'])
+            ->only(['index', 'create', 'store', 'show']);
+        Route::get('dashboard/warehouse-reports', [WarehouseReportController::class, 'index'])->name('dashboard.warehouse-reports.index');
+        Route::resource('dashboard/warehouse-reversals', WarehouseReversalController::class)
+            ->names('dashboard.warehouse-reversals')
+            ->parameters(['warehouse-reversals' => 'warehouseReversal'])
+            ->only(['index', 'show']);
     });
 
     Route::middleware('role:'.implode(',', User::FINANCE_REPORT_ROLES))->group(function () {

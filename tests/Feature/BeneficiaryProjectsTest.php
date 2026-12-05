@@ -522,6 +522,9 @@ class BeneficiaryProjectsTest extends TestCase
         $received = BeneficiaryFamily::factory()->create([
             'head_name' => 'أحمد يوسف علي حمدان',
             'national_id' => '400000006',
+            'wife_name' => 'ليلى حسن',
+            'family_size' => 6,
+            'area' => 'rafah',
         ]);
         $absent = BeneficiaryFamily::factory()->create([
             'head_name' => 'سامي يوسف علي حمدان',
@@ -545,6 +548,8 @@ class BeneficiaryProjectsTest extends TestCase
             ->get(route('dashboard.beneficiary-projects.show', $project))
             ->assertOk()
             ->assertSee(__('beneficiary_projects.report_print'))
+            ->assertSee(__('beneficiary_projects.export_short'))
+            ->assertSee(__('beneficiary_projects.export_detail'))
             ->assertSee(route('dashboard.beneficiary-projects.reports.roster.export', $project), false);
 
         $this->actingAs($admin)
@@ -565,13 +570,20 @@ class BeneficiaryProjectsTest extends TestCase
             ->assertDontSee('أسرة خارج المشروع');
 
         $export = $this->actingAs($admin)
-            ->get(route('dashboard.beneficiary-projects.reports.roster.export', $project));
+            ->get(route('dashboard.beneficiary-projects.reports.roster.export', ['beneficiaryProject' => $project, 'kind' => 'short']));
 
         $export->assertOk();
         $export->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $path = tempnam(sys_get_temp_dir(), 'roster').'.xlsx';
         file_put_contents($path, $export->getContent());
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $styles = (string) $zip->getFromName('xl/styles.xml');
+        $zip->close();
+        $this->assertStringContainsString('rightToLeft="1"', $sheet);
+        $this->assertStringContainsString('FF1F4E78', $styles);
         $rows = SimpleSpreadsheet::readXlsx($path);
         @unlink($path);
 
@@ -579,13 +591,28 @@ class BeneficiaryProjectsTest extends TestCase
             [
                 __('beneficiaries.head_name'),
                 __('beneficiaries.national_id'),
-                __('beneficiary_projects.receipt_status'),
                 __('beneficiary_projects.receipt_date'),
+                __('beneficiaries.family_size'),
             ],
-            ['أحمد يوسف علي حمدان', '400000006', __('beneficiary_projects.receipt.received'), '2026-11-20'],
-            ['سامي يوسف علي حمدان', '400000022', __('beneficiary_projects.receipt.absent'), '2026-11-21'],
+            ['أحمد يوسف علي حمدان', '400000006', '2026-11-20', '6'],
+            ['سامي يوسف علي حمدان', '400000022', '2026-11-21', ''],
         ], $rows);
         $this->assertNotContains('أسرة خارج المشروع', array_column($rows, 0));
+
+        $detailExport = $this->actingAs($admin)
+            ->get(route('dashboard.beneficiary-projects.reports.roster.export', ['beneficiaryProject' => $project, 'kind' => 'detail']));
+        $detailPath = tempnam(sys_get_temp_dir(), 'roster-detail').'.xlsx';
+        file_put_contents($detailPath, $detailExport->getContent());
+        $detailRows = SimpleSpreadsheet::readXlsx($detailPath);
+        @unlink($detailPath);
+
+        $this->assertSame(__('beneficiaries.wife_name'), $detailRows[0][3]);
+        $this->assertSame(__('beneficiary_projects.receipt_note'), $detailRows[0][array_key_last($detailRows[0])]);
+        $this->assertSame('ليلى حسن', $detailRows[1][3]);
+        $this->assertSame(__('beneficiaries.area.rafah'), $detailRows[1][8]);
+        $this->assertSame(__('beneficiary_projects.receipt.received'), $detailRows[1][12]);
+        $this->assertSame('2026-11-20', $detailRows[1][13]);
+        $this->assertSame('استلم السلة', $detailRows[1][14]);
 
         $this->actingAs($board)
             ->get(route('dashboard.beneficiary-projects.reports.roster', $project))

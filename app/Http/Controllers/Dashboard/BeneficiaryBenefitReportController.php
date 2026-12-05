@@ -69,7 +69,7 @@ class BeneficiaryBenefitReportController extends Controller
      */
     private function download(array $headers, array $rows, string $need, string $kind): Response
     {
-        $bytes = SimpleSpreadsheet::xlsxBytes($headers, $rows, __('beneficiaries.appeal.need.'.$need));
+        $bytes = SimpleSpreadsheet::xlsxBytes($headers, $rows, __('beneficiaries.appeal.need.'.$need), true);
 
         return response($bytes, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

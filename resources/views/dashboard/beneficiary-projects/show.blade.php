@@ -45,7 +45,19 @@
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <a href="{{ route('dashboard.beneficiary-projects.reports.roster', $project) }}" target="_blank" rel="noopener" class="inline-flex h-10 items-center rounded-lg bg-brand-500 px-4 text-theme-sm font-medium text-white hover:bg-brand-600">{{ __('beneficiary_projects.report_print') }}</a>
-      <a href="{{ route('dashboard.beneficiary-projects.reports.roster.export', $project) }}" class="inline-flex h-10 items-center rounded-lg border border-gray-300 bg-white px-4 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">{{ __('beneficiary_projects.report_excel') }}</a>
+      <details class="relative">
+        <summary class="inline-flex h-10 cursor-pointer list-none items-center rounded-lg border border-gray-300 bg-white px-4 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 [&::-webkit-details-marker]:hidden">{{ __('beneficiary_projects.report_excel') }}</summary>
+        <div class="absolute end-0 z-30 mt-2 w-80 rounded-xl border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900">
+          <a href="{{ route('dashboard.beneficiary-projects.reports.roster.export', ['beneficiaryProject' => $project, 'kind' => 'short']) }}" class="block rounded-lg px-3 py-2 hover:bg-gray-50 dark:hover:bg-white/5">
+            <span class="block text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ __('beneficiary_projects.export_short') }}</span>
+            <span class="mt-0.5 block text-theme-xs text-gray-500">{{ __('beneficiary_projects.export_short_hint') }}</span>
+          </a>
+          <a href="{{ route('dashboard.beneficiary-projects.reports.roster.export', ['beneficiaryProject' => $project, 'kind' => 'detail']) }}" class="block rounded-lg px-3 py-2 hover:bg-gray-50 dark:hover:bg-white/5">
+            <span class="block text-theme-sm font-medium text-gray-800 dark:text-white/90">{{ __('beneficiary_projects.export_detail') }}</span>
+            <span class="mt-0.5 block text-theme-xs text-gray-500">{{ __('beneficiary_projects.export_detail_hint') }}</span>
+          </a>
+        </div>
+      </details>
       <a href="{{ route('dashboard.beneficiary-projects.edit', $project) }}" class="inline-flex h-10 items-center rounded-lg border border-gray-300 bg-white px-4 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">{{ __('dashboard.edit') }}</a>
       <form method="POST" action="{{ route('dashboard.beneficiary-projects.destroy', $project) }}" onsubmit="return confirm('{{ __('dashboard.confirm_delete') }}')">
         @csrf

@@ -109,18 +109,7 @@ final class BeneficiaryBenefitReport
             $family = $row['family'];
 
             return [
-                $family->head_name,
-                $family->national_id,
-                (string) ($family->phone ?? ''),
-                (string) ($family->wife_name ?? ''),
-                (string) ($family->wife_national_id ?? ''),
-                self::label($family->family_type, 'beneficiaries.family_type.'),
-                $family->family_size === null ? '' : (string) $family->family_size,
-                self::label($family->residence_status, 'beneficiaries.residence_status.'),
-                self::label($family->area, 'beneficiaries.area.'),
-                (string) ($family->shelter ?? ''),
-                self::label($family->displacement_type, 'beneficiaries.displacement_type.'),
-                self::label($family->original_residence, 'beneficiaries.area.'),
+                ...self::familyValues($family),
                 $row['notes'],
             ];
         })->all();
@@ -140,9 +129,11 @@ final class BeneficiaryBenefitReport
     }
 
     /**
+     * The beneficiary file columns used by the detailed benefit report, without the notes column.
+     *
      * @return list<string>
      */
-    public static function detailHeaders(): array
+    public static function familyHeaders(): array
     {
         return [
             __('beneficiaries.head_name'),
@@ -157,6 +148,37 @@ final class BeneficiaryBenefitReport
             __('beneficiaries.shelter'),
             __('beneficiaries.displacement_type'),
             __('beneficiaries.original_residence'),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function familyValues(BeneficiaryFamily $family): array
+    {
+        return [
+            $family->head_name,
+            $family->national_id,
+            (string) ($family->phone ?? ''),
+            (string) ($family->wife_name ?? ''),
+            (string) ($family->wife_national_id ?? ''),
+            self::label($family->family_type, 'beneficiaries.family_type.'),
+            $family->family_size === null ? '' : (string) $family->family_size,
+            self::label($family->residence_status, 'beneficiaries.residence_status.'),
+            self::label($family->area, 'beneficiaries.area.'),
+            (string) ($family->shelter ?? ''),
+            self::label($family->displacement_type, 'beneficiaries.displacement_type.'),
+            self::label($family->original_residence, 'beneficiaries.area.'),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function detailHeaders(): array
+    {
+        return [
+            ...self::familyHeaders(),
             __('beneficiary_reports.notes'),
         ];
     }
